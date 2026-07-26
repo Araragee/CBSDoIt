@@ -1,161 +1,201 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { useTasks } from './composables/useTasks';
-import BackendStatusCard from './components/BackendStatusCard.vue';
-import TaskBoard from './components/TaskBoard.vue';
-import { Layers, GitBranch, ExternalLink, CheckCircle2, Sparkles } from '@lucide/vue';
+import { nextTick, ref, useTemplateRef } from 'vue'
+import gsap from 'gsap'
+import CodeGate from '@/components/CodeGate.vue'
+import DoodleStickers from '@/components/DoodleStickers.vue'
+import EpisodeCard from '@/components/EpisodeCard.vue'
+import HandwrittenLine from '@/components/HandwrittenLine.vue'
+import LetterScroll from '@/components/LetterScroll.vue'
+import ParticleStage from '@/components/ParticleStage.vue'
+import { EASE } from '@/constants/motion'
+import type { Stage } from '@/types/letter'
+import { useLetter } from '@/composables/useLetter'
 
-const {
-  tasks,
-  loading,
-  health,
-  healthLoading,
-  completedCount,
-  completionPercentage,
-  fetchTasks,
-  fetchHealth,
-  addTask,
-  toggleTask,
-  deleteTask
-} = useTasks();
+const { letter, loading, error, unlock } = useLetter()
 
-onMounted(() => {
-  fetchTasks();
-  fetchHealth();
-});
+/**
+ * Ambient drift behind a resting photo, thinned right down while there are
+ * words to read, wide open at the finale.
+ */
+const PETALS_AMBIENT = 0.3
+const PETALS_READING = 0.1
+const PETALS_BLOOM = 1
+
+const stage = ref<Stage>('gate')
+const busy = ref(false)
+const groupOk = ref(true)
+const soloOk = ref(true)
+const closingVisible = ref(false)
+
+const particles = useTemplateRef<InstanceType<typeof ParticleStage>>('particles')
+const stickers = useTemplateRef<InstanceType<typeof DoodleStickers>>('stickers')
+const groupImg = useTemplateRef<HTMLImageElement>('groupImg')
+const soloImg = useTemplateRef<HTMLImageElement>('soloImg')
+
+/** Particles carry the scene when a photo is missing, so keep them up in that case. */
+function settle(photoOk: boolean) {
+  return particles.value!.fade(photoOk ? 0 : 1, 0.8)
+}
+
+async function onUnlock(code: string) {
+  if (!(await unlock(code))) return
+  stage.value = 'intro'
+}
+
+/** Title card is done — bring the group photo up behind it. */
+async function onIntroDone() {
+  stage.value = 'group'
+  await nextTick()
+  gsap.set([groupImg.value, soloImg.value], { opacity: 0 })
+  await particles.value!.prime({ src: letter.value!.groupPhoto, kind: 'group' })
+  particles.value!.petals(PETALS_AMBIENT, 3)
+  gsap.fromTo(
+    groupImg.value,
+    { opacity: 0, scale: 0.94 },
+    { opacity: 1, scale: 1, duration: 1.1, ease: EASE.pop }
+  )
+}
+
+/** The shot finds their face, pushes in, shatters, reforms as their solo photo. */
+async function open() {
+  if (busy.value) return
+  busy.value = true
+
+  await particles.value!.fade(1, 0.8)
+  gsap.to(groupImg.value, { opacity: 0, duration: 0.6 })
+
+  // Out of all of us, you.
+  await particles.value!.focusFace(
+    { src: letter.value!.groupPhoto, kind: 'group' },
+    letter.value!.face
+  )
+
+  // Doodles land on the face, hold a beat, then get blown apart with it.
+  stickers.value!.show()
+  await gsap.to({}, { duration: 1.1 })
+  stickers.value!.hide()
+
+  await particles.value!.morph(
+    { src: letter.value!.groupPhoto, kind: 'group' },
+    { src: letter.value!.soloPhoto, kind: 'solo' }
+  )
+
+  gsap.fromTo(
+    soloImg.value,
+    { opacity: 0, scale: 0.9 },
+    { opacity: 1, scale: 1, duration: 0.8, ease: EASE.snap }
+  )
+  await settle(soloOk.value)
+  stage.value = 'solo'
+  busy.value = false
+}
+
+/**
+ * The centre photo hands off to the letter — each slide carries its own shot,
+ * laid out beside the words, so nothing floats over the text.
+ */
+async function read() {
+  if (busy.value) return
+  busy.value = true
+
+  particles.value!.petals(PETALS_READING, 1.5)
+  await gsap.to(soloImg.value, {
+    opacity: 0,
+    scale: 0.86,
+    duration: 0.7,
+    ease: EASE.travel,
+  })
+
+  stage.value = 'letter'
+  busy.value = false
+}
+
+/** The field is still holding their portrait — bring it back, then dissolve to the group. */
+async function finish() {
+  if (busy.value) return
+  busy.value = true
+  stage.value = 'finale'
+
+  await particles.value!.fade(1, 0.8)
+
+  await particles.value!.morph(
+    { src: letter.value!.soloPhoto, kind: 'solo' },
+    { src: letter.value!.groupPhoto, kind: 'group' }
+  )
+
+  gsap.fromTo(
+    groupImg.value,
+    { opacity: 0, scale: 0.94 },
+    { opacity: 1, scale: 1, duration: 0.9, ease: EASE.pop }
+  )
+  await settle(groupOk.value)
+  // Petals open all the way up and never stop.
+  particles.value!.petals(PETALS_BLOOM, 2.5)
+  closingVisible.value = true
+  busy.value = false
+}
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-950 bg-grid-pattern text-slate-100 flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
-    <!-- Top Header Navigation -->
-    <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-50">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/25">
-            <Layers class="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h1 class="text-lg font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
-                CBS Do It
-              </h1>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                MVP Stack
-              </span>
-            </div>
-            <p class="text-xs text-slate-400">Vue 3 • TS • Tailwind v4 • Vite • TS Backend</p>
-          </div>
-        </div>
+  <main class="relative min-h-dvh bg-zinc-950 text-zinc-100">
+    <CodeGate v-if="stage === 'gate'" :loading="loading" :error="error" @submit="onUnlock" />
 
-        <div class="flex items-center gap-3">
-          <a 
-            href="https://github.com/Araragee/CBSDoIt" 
-            target="_blank"
-            rel="noopener noreferrer"
-            class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white transition-all shadow-sm"
-          >
-            <GitBranch class="w-4 h-4 text-indigo-400" />
-            <span class="hidden sm:inline">GitHub Repository</span>
-            <ExternalLink class="w-3 h-3 text-slate-500" />
-          </a>
-        </div>
+    <template v-else-if="letter">
+      <ParticleStage ref="particles" />
+      <DoodleStickers ref="stickers" />
+
+      <EpisodeCard
+        v-if="stage === 'intro'"
+        :name="letter.name"
+        :episode-title="letter.episodeTitle"
+        @done="onIntroDone"
+      />
+
+      <!-- Sizes here must match FIT in ParticleStage.vue -->
+      <div class="pointer-events-none fixed inset-0 flex items-center justify-center">
+        <img
+          ref="groupImg"
+          :src="letter.groupPhoto"
+          alt="All of us"
+          class="h-[72vh] max-w-[86vw] object-contain opacity-0"
+          @error="groupOk = false"
+        />
       </div>
-    </header>
 
-    <!-- Main Content Area -->
-    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-1 w-full space-y-8">
-      <!-- Hero Banner -->
-      <section class="relative rounded-3xl overflow-hidden glass-card p-6 sm:p-10 border border-slate-800/80">
-        <div class="absolute -right-20 -bottom-20 w-80 h-80 bg-indigo-600/15 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -left-20 -top-20 w-80 h-80 bg-purple-600/15 rounded-full blur-3xl pointer-events-none"></div>
-
-        <div class="relative z-10 max-w-2xl space-y-4">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-medium">
-            <Sparkles class="w-3.5 h-3.5" />
-            <span>Fullstack TypeScript Template</span>
-          </div>
-
-          <h2 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
-            Lightweight MVP Architecture with In-Memory TS Backend
-          </h2>
-
-          <p class="text-sm sm:text-base text-slate-400 leading-relaxed">
-            Built with Vue 3 Composition API, Vite build system, Tailwind CSS v4 styling, and a clean Node TypeScript backend server ready for fast iteration without database overhead.
-          </p>
-
-          <!-- Quick Stats Row -->
-          <div class="pt-2 flex flex-wrap gap-4 text-xs font-medium">
-            <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800">
-              <CheckCircle2 class="w-4 h-4 text-indigo-400" />
-              <span class="text-slate-300">{{ completedCount }} / {{ tasks.length }} Completed</span>
-            </div>
-            <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800">
-              <div class="w-16 bg-slate-800 h-2 rounded-full overflow-hidden">
-                <div class="bg-indigo-500 h-full transition-all duration-500" :style="{ width: `${completionPercentage}%` }"></div>
-              </div>
-              <span class="text-slate-300 font-mono">{{ completionPercentage }}%</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Grid Layout for Dashboard Widgets -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <!-- Sidebar / Status Panel -->
-        <div class="lg:col-span-1 space-y-6">
-          <BackendStatusCard 
-            :health="health" 
-            :loading="healthLoading"
-            @refresh="fetchHealth"
-          />
-
-          <!-- Architecture Info Card -->
-          <div class="glass-card rounded-2xl p-6 space-y-3">
-            <h3 class="text-sm font-semibold text-slate-200">Tech Stack Overview</h3>
-            <ul class="text-xs space-y-2 text-slate-400">
-              <li class="flex items-center justify-between py-1 border-b border-slate-800/60">
-                <span>Frontend Framework</span>
-                <span class="text-slate-200 font-semibold">Vue 3.5 (Composition API)</span>
-              </li>
-              <li class="flex items-center justify-between py-1 border-b border-slate-800/60">
-                <span>Styling Engine</span>
-                <span class="text-slate-200 font-semibold">Tailwind CSS v4</span>
-              </li>
-              <li class="flex items-center justify-between py-1 border-b border-slate-800/60">
-                <span>Build Tool</span>
-                <span class="text-slate-200 font-semibold">Vite 6</span>
-              </li>
-              <li class="flex items-center justify-between py-1 border-b border-slate-800/60">
-                <span>Backend Server</span>
-                <span class="text-slate-200 font-semibold">Node.js Express + TS</span>
-              </li>
-              <li class="flex items-center justify-between py-1">
-                <span>Version Control</span>
-                <span class="text-slate-200 font-semibold">Git & GitHub CLI</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <!-- Task Management Area -->
-        <div class="lg:col-span-2">
-          <TaskBoard 
-            :tasks="tasks"
-            :loading="loading"
-            @add-task="addTask"
-            @toggle-task="toggleTask"
-            @delete-task="deleteTask"
-          />
-        </div>
+      <div class="pointer-events-none fixed inset-0 flex items-center justify-center">
+        <img
+          ref="soloImg"
+          :src="letter.soloPhoto"
+          :alt="letter.name"
+          class="h-[46vh] max-w-[70vw] rounded-2xl object-contain opacity-0"
+          @error="soloOk = false"
+        />
       </div>
-    </main>
 
-    <!-- Footer -->
-    <footer class="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
-      <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-        <p>CBS Do It MVP • Built with Vue 3, Vite, Tailwind CSS & TypeScript</p>
-        <p class="font-mono text-[11px] text-slate-600">CBSDoIt Repository</p>
+      <LetterScroll
+        v-if="stage === 'letter'"
+        :name="letter.name"
+        :parts="letter.parts"
+        :photos="letter.photos"
+        @finish="finish"
+      />
+
+      <div
+        v-if="stage === 'group' || stage === 'solo'"
+        class="fixed inset-x-0 bottom-[6vh] z-10 flex justify-center"
+      >
+        <button
+          :disabled="busy"
+          class="rounded-full border border-amber-400/50 bg-zinc-950/60 px-8 py-3 text-sm font-semibold text-amber-300 backdrop-blur transition hover:scale-105 hover:bg-amber-400 hover:text-zinc-950 disabled:opacity-40"
+          @click="stage === 'group' ? open() : read()"
+        >
+          {{ stage === 'group' ? 'Open your letter' : `Read what I wrote, ${letter.name}` }}
+        </button>
       </div>
-    </footer>
-  </div>
+
+      <div v-if="closingVisible" class="fixed inset-x-0 bottom-[7vh] z-10 text-center">
+        <HandwrittenLine :text="letter.closing" />
+      </div>
+    </template>
+  </main>
 </template>

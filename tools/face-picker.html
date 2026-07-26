@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Face picker</title>
+<style>
+  body { margin: 0; background: #09090b; color: #e4e4e7; font: 14px system-ui; padding: 24px; }
+  h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+  p { color: #a1a1aa; margin: 0 0 16px; }
+  .wrap { position: relative; display: inline-block; }
+  img { max-width: 100%; display: block; border-radius: 8px; }
+  .dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #fbbf24; border-radius: 50%; pointer-events: none; }
+  .dot span { position: absolute; left: 16px; top: -4px; color: #fbbf24; white-space: nowrap; font-size: 12px; }
+  pre { background: #18181b; padding: 12px; border-radius: 8px; overflow-x: auto; }
+  button { background: #fbbf24; border: 0; border-radius: 999px; padding: 8px 16px; font-weight: 600; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Face picker</h1>
+<p>Click each person's face in order. Copy the output into <code>server/constants/recipients.ts</code>. Dev only — this file is never built into <code>dist</code>.</p>
+<div class="wrap"><img id="photo" src="/images/group.jpg" alt="group"><div id="dots"></div></div>
+<p><button id="undo">Undo last</button> <button id="reset">Reset</button></p>
+<pre id="out">Click a face to start.</pre>
+<script type="module">
+const NAMES = ['Joan','Phong','Diana','Dodie','Sha','Barron','Aila','Jasmin','Lea','Arlyn','Keziah','Raven','Riza','Czar','Joanna','Annelyn','Lawton','Mark','Bhas','Roy','Nerie','Evette','Franz','Jet','Ella','Fritz','Charles','Josh','Jano','Alles','Pat']
+const picks = []
+const photo = document.getElementById('photo')
+const dots = document.getElementById('dots')
+const out = document.getElementById('out')
+
+function render() {
+  dots.innerHTML = ''
+  picks.forEach((p, i) => {
+    const d = document.createElement('div')
+    d.className = 'dot'
+    d.style.left = p[0] * 100 + '%'
+    d.style.top = p[1] * 100 + '%'
+    d.innerHTML = `<span>${NAMES[i] ?? i}</span>`
+    dots.append(d)
+  })
+  out.textContent = picks.length
+    ? picks.map((p, i) => `  ${NAMES[i] ?? '???'}: face: [${p[0].toFixed(3)}, ${p[1].toFixed(3)}],`).join('\n')
+    : 'Click a face to start.'
+}
+
+photo.addEventListener('click', (e) => {
+  const r = photo.getBoundingClientRect()
+  picks.push([(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height])
+  render()
+})
+document.getElementById('undo').addEventListener('click', () => { picks.pop(); render() })
+document.getElementById('reset').addEventListener('click', () => { picks.length = 0; render() })
+</script>
+</body>
+</html>

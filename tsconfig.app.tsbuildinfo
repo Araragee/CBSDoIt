@@ -1,0 +1,1 @@
+{"root":["./src/main.ts","./src/composables/usetasks.ts","./src/app.vue","./src/components/backendstatuscard.vue","./src/components/taskboard.vue","./src/components/taskitem.vue"],"version":"5.9.3"}

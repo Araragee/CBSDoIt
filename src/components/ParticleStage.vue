@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import {
   BufferAttribute,
   BufferGeometry,
+  Color,
   PerspectiveCamera,
   Points,
   Scene,
@@ -57,6 +58,9 @@ const uniforms = {
   uFaceRadius: { value: FACE_RADIUS },
   uZoom: { value: 1 },
   uPetals: { value: 0 },
+  // Petals take the mood's colours so they belong to the weather.
+  uPetalA: { value: new Color(1.0, 0.74, 0.82) },
+  uPetalB: { value: new Color(1.0, 0.93, 0.86) },
 }
 const material = new ShaderMaterial({
   vertexShader: portraitVertexShader,
@@ -159,6 +163,12 @@ function petals(intensity: number, duration = 2.5) {
   return gsap.to(uniforms.uPetals, { value: intensity, duration, ease: EASE.settle })
 }
 
+/** Recolour the petals to match the page's mood. */
+function tint(a: string, b: string) {
+  uniforms.uPetalA.value.set(a)
+  uniforms.uPetalB.value.set(b)
+}
+
 function resize() {
   if (!renderer) return
   const { innerWidth: w, innerHeight: h } = window
@@ -196,7 +206,7 @@ onBeforeUnmount(() => {
   renderer?.dispose()
 })
 
-defineExpose({ prime, focusFace, morph, fade, petals })
+defineExpose({ prime, focusFace, morph, fade, petals, tint })
 </script>
 
 <template>

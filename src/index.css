@@ -5,10 +5,25 @@
   --font-hand: 'Caveat', 'Bradley Hand', cursive;
 }
 
+/* Overwritten at runtime from src/constants/moods.ts — these are the gate's. */
+:root {
+  --accent: #d9f27a;
+  --on-accent: #0b1f15;
+  --ink: #eaf5e6;
+  --muted: #a6c4a8;
+  --paper: rgba(8, 26, 18, 0.6);
+  --paper-edge: rgba(217, 242, 122, 0.2);
+  --brush: #2f5a3b;
+  --sky-top: #06140f;
+  --sky-bottom: #1f3a2b;
+}
+
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #09090b;
-    color: #f4f4f5;
+    /* Shown for the instant before WebGL draws, and if it can't. */
+    background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom)) fixed;
+    color: var(--ink);
+    overflow-x: hidden;
   }
 }

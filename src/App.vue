@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import gsap from 'gsap'
+import AmbianceStage from '@/components/AmbianceStage.vue'
 import CodeGate from '@/components/CodeGate.vue'
 import DoodleStickers from '@/components/DoodleStickers.vue'
 import EpisodeCard from '@/components/EpisodeCard.vue'
@@ -8,6 +9,7 @@ import HandwrittenLine from '@/components/HandwrittenLine.vue'
 import LetterScroll from '@/components/LetterScroll.vue'
 import ParticleStage from '@/components/ParticleStage.vue'
 import { EASE } from '@/constants/motion'
+import { GATE_MOOD, MOODS, applyMoodVars, moodOf } from '@/constants/moods'
 import type { Stage } from '@/types/letter'
 import { useLetter } from '@/composables/useLetter'
 
@@ -17,8 +19,9 @@ const { letter, loading, error, unlock } = useLetter()
  * Ambient drift behind a resting photo, thinned right down while there are
  * words to read, wide open at the finale.
  */
-const PETALS_AMBIENT = 0.3
-const PETALS_READING = 0.1
+const PETALS_AMBIENT = 0.15
+// The mood's own weather carries the reading view now.
+const PETALS_READING = 0
 const PETALS_BLOOM = 1
 
 const stage = ref<Stage>('gate')
@@ -27,10 +30,30 @@ const groupOk = ref(true)
 const soloOk = ref(true)
 const closingVisible = ref(false)
 
+const ambiance = useTemplateRef<InstanceType<typeof AmbianceStage>>('ambiance')
 const particles = useTemplateRef<InstanceType<typeof ParticleStage>>('particles')
 const stickers = useTemplateRef<InstanceType<typeof DoodleStickers>>('stickers')
 const groupImg = useTemplateRef<HTMLImageElement>('groupImg')
 const soloImg = useTemplateRef<HTMLImageElement>('soloImg')
+
+/**
+ * `?mood=rain` previews any ambiance with any letter — handy for testing.
+ * Visual only; it can't open a letter.
+ */
+const previewMood = new URLSearchParams(window.location.search).get('mood') ?? undefined
+
+const mood = computed(() =>
+  moodOf(previewMood && previewMood in MOODS ? previewMood : letter.value?.ambiance.mood)
+)
+const seed = computed(() => letter.value?.ambiance.seed ?? 0.5)
+/** Small integer for picking brush shapes, so painted marks differ per person. */
+const variant = computed(() => Math.floor(seed.value * 1000))
+
+onMounted(() => {
+  const gate = MOODS[GATE_MOOD]
+  applyMoodVars(gate)
+  ambiance.value!.setMood(gate, 0.42, { instant: true })
+})
 
 /** Particles carry the scene when a photo is missing, so keep them up in that case. */
 function settle(photoOk: boolean) {
@@ -39,6 +62,9 @@ function settle(photoOk: boolean) {
 
 async function onUnlock(code: string) {
   if (!(await unlock(code))) return
+  // Their sky is brushed over the evening while the title card plays.
+  applyMoodVars(mood.value)
+  ambiance.value!.setMood(mood.value, seed.value)
   stage.value = 'intro'
 }
 
@@ -46,6 +72,7 @@ async function onUnlock(code: string) {
 async function onIntroDone() {
   stage.value = 'group'
   await nextTick()
+  particles.value!.tint(...mood.value.petalTint)
   gsap.set([groupImg.value, soloImg.value], { opacity: 0 })
   await particles.value!.prime({ src: letter.value!.groupPhoto, kind: 'group' })
   particles.value!.petals(PETALS_AMBIENT, 3)
@@ -99,6 +126,10 @@ async function read() {
   busy.value = true
 
   particles.value!.petals(PETALS_READING, 1.5)
+  // Thin the weather so the words get the stage, and let go of the portrait —
+  // with no photo it's a particle disc that would sit behind the card.
+  ambiance.value!.setIntensity(0.45)
+  particles.value!.fade(0, 0.7)
   await gsap.to(soloImg.value, {
     opacity: 0,
     scale: 0.86,
@@ -115,6 +146,7 @@ async function finish() {
   if (busy.value) return
   busy.value = true
   stage.value = 'finale'
+  ambiance.value!.setIntensity(1, 2)
 
   await particles.value!.fade(1, 0.8)
 
@@ -137,7 +169,9 @@ async function finish() {
 </script>
 
 <template>
-  <main class="relative min-h-dvh bg-zinc-950 text-zinc-100">
+  <main class="relative min-h-dvh text-(--ink)">
+    <AmbianceStage ref="ambiance" />
+
     <CodeGate v-if="stage === 'gate'" :loading="loading" :error="error" @submit="onUnlock" />
 
     <template v-else-if="letter">
@@ -148,6 +182,8 @@ async function finish() {
         v-if="stage === 'intro'"
         :name="letter.name"
         :episode-title="letter.episodeTitle"
+        :mood-label="mood.label"
+        :variant="variant"
         @done="onIntroDone"
       />
 
@@ -167,7 +203,7 @@ async function finish() {
           ref="soloImg"
           :src="letter.soloPhoto"
           :alt="letter.name"
-          class="h-[46vh] max-w-[70vw] rounded-2xl object-contain opacity-0"
+          class="h-[46vh] max-w-[70vw] rounded-2xl object-contain opacity-0 shadow-2xl shadow-black/40"
           @error="soloOk = false"
         />
       </div>
@@ -177,24 +213,25 @@ async function finish() {
         :name="letter.name"
         :parts="letter.parts"
         :photos="letter.photos"
+        :variant="variant"
         @finish="finish"
       />
 
       <div
         v-if="stage === 'group' || stage === 'solo'"
-        class="fixed inset-x-0 bottom-[6vh] z-10 flex justify-center"
+        class="fixed inset-x-0 bottom-[max(6vh,env(safe-area-inset-bottom))] z-10 flex justify-center px-4"
       >
         <button
           :disabled="busy"
-          class="rounded-full border border-amber-400/50 bg-zinc-950/60 px-8 py-3 text-sm font-semibold text-amber-300 backdrop-blur transition hover:scale-105 hover:bg-amber-400 hover:text-zinc-950 disabled:opacity-40"
+          class="rounded-full bg-(--accent) px-8 py-3.5 text-sm font-semibold text-(--on-accent) shadow-xl shadow-black/25 transition hover:-translate-y-0.5 hover:shadow-2xl disabled:opacity-40"
           @click="stage === 'group' ? open() : read()"
         >
           {{ stage === 'group' ? 'Open your letter' : `Read what I wrote, ${letter.name}` }}
         </button>
       </div>
 
-      <div v-if="closingVisible" class="fixed inset-x-0 bottom-[7vh] z-10 text-center">
-        <HandwrittenLine :text="letter.closing" />
+      <div v-if="closingVisible" class="fixed inset-x-0 bottom-[max(7vh,env(safe-area-inset-bottom))] z-10 px-4 text-center">
+        <HandwrittenLine :text="letter.closing" :variant="variant + 1" />
       </div>
     </template>
   </main>

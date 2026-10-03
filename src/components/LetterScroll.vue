@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import gsap from 'gsap'
+import Lenis from 'lenis'
+import BrushStroke from '@/components/BrushStroke.vue'
 import { EASE } from '@/constants/motion'
 import { toWords } from '@/utils/markdown'
 
@@ -9,13 +11,21 @@ const props = defineProps<{
   parts: string[]
   /** One photo per slide; wraps if there are more parts than photos. */
   photos?: string[]
+  /** Seed-derived, so brush shapes and photo tilts differ per person. */
+  variant?: number
 }>()
 
 defineEmits<{ finish: [] }>()
 
 const rootRef = useTemplateRef<HTMLElement>('root')
+const contentRef = useTemplateRef<HTMLElement>('content')
+type Brush = InstanceType<typeof BrushStroke>
+// Sits inside the v-for, so Vue hands back an array.
+const greetBrushes = useTemplateRef<Brush[]>('greetBrush')
+const greetBrush = () => greetBrushes.value?.[0]
 
 const slides = props.parts.map((part) => toWords(part))
+const v = props.variant ?? 0
 
 /**
  * Photos sit in the slide's own layout rather than floating over it, so they
@@ -27,111 +37,168 @@ function photoFor(index: number) {
   return list.length ? list[index % list.length] : null
 }
 
+/** Hide a photo that failed to load rather than show a broken frame. */
+function onPhotoError(e: Event) {
+  ;(e.target as HTMLElement).closest('[data-photo]')?.classList.add('hidden')
+}
+
 const reducedMotion =
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let observer: IntersectionObserver | null = null
+let lenis: Lenis | null = null
+let raf = 0
 
 onMounted(() => {
-  const sections = rootRef.value?.querySelectorAll<HTMLElement>('[data-slide]') ?? []
-  const words = rootRef.value?.querySelectorAll<HTMLElement>('[data-reveal]') ?? []
-  const photos = rootRef.value?.querySelectorAll<HTMLElement>('[data-photo]') ?? []
+  const root = rootRef.value!
+  const sections = root.querySelectorAll<HTMLElement>('[data-slide]')
+  const words = root.querySelectorAll<HTMLElement>('[data-reveal]')
+  const photos = root.querySelectorAll<HTMLElement>('[data-photo]')
 
   // Tilt lives in GSAP, not a class — GSAP owns transform on these elements.
-  photos.forEach((el, i) => gsap.set(el, { rotate: i % 2 ? 3.5 : -3.5 }))
+  photos.forEach((el, i) => gsap.set(el, { rotate: (i + v) % 2 ? 3.5 : -3.5 }))
 
-  if (reducedMotion) return
-  gsap.set(words, { opacity: 0, y: 14 })
-  gsap.set(photos, { opacity: 0, scale: 0.85 })
+  if (!reducedMotion) {
+    // Smooth, weighted scrolling — the letter glides instead of jumping.
+    lenis = new Lenis({ wrapper: root, content: contentRef.value!, lerp: 0.085, smoothWheel: true })
+    const tick = (time: number) => {
+      lenis?.raf(time)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+  }
+
+  if (reducedMotion) {
+    greetBrush()?.paint(0)
+    return
+  }
+  gsap.set(words, { opacity: 0, y: 14, filter: 'blur(4px)' })
+  gsap.set(photos, { opacity: 0, scale: 0.85, y: 30 })
+  gsap.set(root.querySelectorAll('[data-card]'), { opacity: 0, y: 40 })
 
   observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return
-        const photo = entry.target.querySelector<HTMLElement>('[data-photo]')
+        const el = entry.target as HTMLElement
+        const card = el.querySelector<HTMLElement>('[data-card]')
+        const photo = el.querySelector<HTMLElement>('[data-photo]')
+        if (card) gsap.to(card, { opacity: 1, y: 0, duration: 0.9, ease: EASE.settle })
         if (photo) {
-          gsap.to(photo, {
-            opacity: 1,
-            scale: 1,
-            duration: 0.7,
-            ease: EASE.snap,
-          })
+          gsap.to(photo, { opacity: 1, scale: 1, y: 0, duration: 0.9, ease: EASE.pop, delay: 0.1 })
         }
-        // Word by word, at about reading pace.
-        gsap.to(entry.target.querySelectorAll('[data-reveal]'), {
+        if (el.querySelector('[data-greeting]')) greetBrush()?.paint(0.2)
+        // Word by word, at about reading pace — each one comes into focus.
+        gsap.to(el.querySelectorAll('[data-reveal]'), {
           opacity: 1,
           y: 0,
+          filter: 'blur(0px)',
           duration: 0.7,
-          stagger: 0.028,
+          stagger: 0.022,
           ease: EASE.settle,
-          delay: photo ? 0.25 : 0,
+          delay: 0.3,
         })
-        observer?.unobserve(entry.target)
+        observer?.unobserve(el)
       })
     },
-    // Slides are full-height, so ~fully visible ≈ locked in the center.
-    { threshold: 0.9 }
+    { threshold: 0.25 }
   )
 
   sections.forEach((section) => observer!.observe(section))
 })
 
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  cancelAnimationFrame(raf)
+  lenis?.destroy()
+})
 </script>
 
 <template>
   <div ref="root" class="fixed inset-0 z-20 overflow-y-auto overscroll-contain">
-    <!-- Extra 50vh of track under each slide; the sticky child holds it in the
-         center for exactly that much scroll before the next one takes over. -->
-    <section v-for="(paragraphs, index) in slides" :key="index" class="h-[150dvh]">
-      <div data-slide class="sticky top-0 flex h-dvh items-center justify-center px-6">
+    <div ref="content">
+      <section
+        v-for="(paragraphs, index) in slides"
+        :key="index"
+        data-slide
+        class="flex min-h-dvh items-center justify-center px-4 py-16 sm:px-8 sm:py-20"
+      >
         <div
-          class="flex max-w-5xl flex-col items-center gap-8 lg:gap-16"
-          :class="index % 2 ? 'lg:flex-row-reverse' : 'lg:flex-row'"
+          class="flex w-full max-w-5xl flex-col items-center gap-8 md:gap-12"
+          :class="(index + v) % 2 ? 'lg:flex-row-reverse' : 'lg:flex-row'"
         >
-          <img
+          <!-- Polaroid with a strip of washi tape -->
+          <figure
             v-if="photoFor(index)"
             data-photo
-            :src="photoFor(index)!"
-            :alt="name"
-            class="w-36 shrink-0 rounded-xl object-cover shadow-2xl shadow-black/50 ring-1 ring-white/10 sm:w-48 lg:w-64"
-          />
+            class="relative w-40 shrink-0 bg-[#fdfbf6] p-2.5 pb-9 shadow-2xl shadow-black/30 sm:w-52 lg:w-64"
+          >
+            <span
+              class="absolute -top-3 left-1/2 h-6 w-20 -translate-x-1/2 rotate-[-4deg] bg-(--accent)/55 shadow-sm backdrop-blur-[1px]"
+              aria-hidden="true"
+            ></span>
+            <img
+              :src="photoFor(index)!"
+              :alt="name"
+              loading="lazy"
+              class="aspect-[4/5] w-full object-cover"
+              @error="onPhotoError"
+            />
+          </figure>
 
-          <article class="max-w-xl space-y-6">
-            <p
-              v-if="index === 0"
-              data-reveal
-              class="text-xs uppercase tracking-[0.35em] text-amber-300/80"
-            >
-              For {{ name }}
-            </p>
-            <p
-              v-for="(words, i) in paragraphs"
-              :key="i"
-              class="font-serif text-2xl leading-relaxed text-zinc-200 sm:text-3xl sm:leading-relaxed"
-            >
-              <span v-for="(word, w) in words" :key="w" data-reveal class="inline-block">
-                <span
-                  v-for="(seg, s) in word"
-                  :key="s"
-                  :class="{ 'font-semibold text-white': seg.bold, italic: seg.italic }"
-                  >{{ seg.text }}</span
-                >&nbsp;</span
+          <article
+            data-card
+            class="relative w-full max-w-xl rounded-[1.75rem] border border-(--paper-edge) bg-(--paper) px-6 py-8 shadow-2xl shadow-black/25 backdrop-blur-md sm:px-10 sm:py-11"
+          >
+            <div v-if="index === 0" data-greeting class="relative mb-6 w-fit">
+              <BrushStroke
+                ref="greetBrush"
+                class="absolute -inset-x-4 top-1/2 h-[140%] w-[calc(100%+2rem)] -translate-y-1/2 opacity-70"
+                :autoplay="false"
+                :variant="v"
+                :duration="0.8"
+              />
+              <p data-reveal class="relative font-hand text-3xl text-(--ink) sm:text-4xl">
+                Dear {{ name }},
+              </p>
+            </div>
+            <div class="space-y-5">
+              <p
+                v-for="(words, i) in paragraphs"
+                :key="i"
+                class="font-serif text-[clamp(1.25rem,4.6vw,1.75rem)] leading-[1.55] text-(--ink)"
               >
+                <span v-for="(word, w) in words" :key="w" data-reveal class="inline-block">
+                  <span
+                    v-for="(seg, s) in word"
+                    :key="s"
+                    :class="{ 'font-semibold': seg.bold, italic: seg.italic }"
+                    >{{ seg.text }}</span
+                  >&nbsp;</span
+                >
+              </p>
+            </div>
+            <p
+              class="mt-6 text-right font-hand text-xl text-(--muted)"
+              aria-hidden="true"
+            >
+              {{ index + 1 }} / {{ slides.length }}
             </p>
           </article>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section data-slide class="flex min-h-dvh items-center justify-center px-6">
-      <button
-        data-reveal
-        class="rounded-full border border-amber-400/50 px-8 py-3 text-sm font-semibold text-amber-300 transition hover:scale-105 hover:bg-amber-400 hover:text-zinc-950"
-        @click="$emit('finish')"
-      >
-        Back to us
-      </button>
-    </section>
+      <section data-slide class="flex min-h-[70dvh] flex-col items-center justify-center gap-4 px-6 pb-[env(safe-area-inset-bottom)]">
+        <p data-reveal class="font-hand text-2xl text-(--ink)">that's all for now ♡</p>
+        <button
+          data-reveal
+          class="rounded-full bg-(--accent) px-8 py-3.5 text-sm font-semibold text-(--on-accent) shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:shadow-xl"
+          @click="$emit('finish')"
+        >
+          Back to all of us
+        </button>
+      </section>
+    </div>
   </div>
 </template>
+

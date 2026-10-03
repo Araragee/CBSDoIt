@@ -100,6 +100,8 @@ void main() {
 
 export const portraitFragmentShader = /* glsl */ `
 uniform float uOpacity;
+uniform vec3 uPetalA;
+uniform vec3 uPetalB;
 
 varying vec3 vColor;
 varying float vDim;
@@ -120,7 +122,7 @@ void main() {
   float petalShape = 1.0 - smoothstep(0.30, 0.5, length(rot));
 
   float shape = mix(circle, petalShape, step(0.001, vPetal));
-  vec3 tint = mix(vec3(1.0, 0.74, 0.82), vec3(1.0, 0.93, 0.86), vTint);
+  vec3 tint = mix(uPetalA, uPetalB, vTint);
   vec3 color = mix(vColor, tint, step(0.001, vPetal));
 
   // Petals keep drifting after the photo field itself has faded out.

@@ -1,3 +1,5 @@
+import type { MoodId } from '@/constants/moods'
+
 export interface Letter {
   name: string
   /** The shot the particles resolve into — same as `photos[0]`. */
@@ -12,6 +14,12 @@ export interface Letter {
   /** One entry per scroll slide. */
   parts: string[]
   closing: string
+  /** Weather/ambiance picked from what the letter says. */
+  ambiance: {
+    mood: MoodId
+    /** 0–1, stable per person — varies hue, wind and light inside the mood. */
+    seed: number
+  }
 }
 
 export type Stage = 'gate' | 'intro' | 'group' | 'solo' | 'letter' | 'finale'

@@ -1,7 +1,14 @@
 import { Router, Request, Response } from 'express';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { CLOSING_LINE, DEFAULT_FACE, GROUP_PHOTO, findByCode } from '../constants/recipients.js';
+import {
+  CLOSING_LINE,
+  DEFAULT_FACE,
+  GROUP_PHOTO,
+  RECIPIENTS,
+  findByCode,
+} from '../constants/recipients.js';
+import { assignMoods, type MoodPick } from '../constants/moods.js';
 import { LetterResponse } from '../types.js';
 
 const router = Router();
@@ -26,13 +33,36 @@ function rateLimited(ip: string): boolean {
   return entry.count > MAX_ATTEMPTS;
 }
 
+function readRaw(slug: string): string {
+  return readFileSync(path.join(LETTERS_DIR, `${slug}.md`), 'utf8');
+}
+
 /** Split on `---` lines into slides. */
 function readParts(slug: string): string[] {
-  const raw = readFileSync(path.join(LETTERS_DIR, `${slug}.md`), 'utf8');
-  return raw
+  return readRaw(slug)
     .split(/^\s*---\s*$/m)
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+/**
+ * Decided across everyone at once so the fallback can keep pages distinct.
+ * Re-read per unlock — 30-odd small files — so edited letters take effect
+ * without a restart.
+ */
+function moodFor(slug: string): MoodPick {
+  const picks = assignMoods(
+    RECIPIENTS.map((r) => {
+      let text = '';
+      try {
+        text = readRaw(r.slug);
+      } catch {
+        // Missing letter: falls through to the balanced pick.
+      }
+      return { slug: r.slug, override: r.mood, text };
+    })
+  );
+  return picks.get(slug)!;
 }
 
 // POST /api/letter/unlock  { code }
@@ -67,6 +97,8 @@ router.post('/unlock', (req: Request, res: Response) => {
   // letter slide. Slides wrap around if a letter has more parts than photos.
   const photos = [1, 2, 3].map((n) => `/images/solo/${recipient.slug}-${n}.jpg`);
 
+  const { mood, seed } = moodFor(recipient.slug);
+
   const letter: LetterResponse = {
     name: recipient.name,
     soloPhoto: photos[0],
@@ -76,6 +108,7 @@ router.post('/unlock', (req: Request, res: Response) => {
     episodeTitle: recipient.episodeTitle ?? '',
     parts,
     closing: recipient.closing ?? CLOSING_LINE,
+    ambiance: { mood, seed },
   };
 
   res.json({ success: true, letter });

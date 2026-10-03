@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
 import gsap from 'gsap'
+import BrushStroke from '@/components/BrushStroke.vue'
 import { EASE } from '@/constants/motion'
 
 const props = defineProps<{
   name: string
   /** Drama-episode subtitle. Empty string hides the line. */
   episodeTitle?: string
+  /** "a rainy-window letter" — the mood, said softly. */
+  moodLabel?: string
+  /** Picks the brush shape so not every card is painted the same. */
+  variant?: number
   /** Seconds the finished card holds before it leaves. */
   hold?: number
 }>()
@@ -14,11 +19,10 @@ const props = defineProps<{
 const emit = defineEmits<{ done: [] }>()
 
 const rootRef = useTemplateRef<HTMLElement>('root')
-const boxRef = useTemplateRef<HTMLElement>('box')
 const kickerRef = useTemplateRef<HTMLElement>('kicker')
 const nameRef = useTemplateRef<HTMLElement>('nameEl')
 const subRef = useTemplateRef<HTMLElement>('sub')
-const ruleRef = useTemplateRef<HTMLElement>('rule')
+const brushRef = useTemplateRef<InstanceType<typeof BrushStroke>>('brush')
 
 const reducedMotion =
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -34,9 +38,9 @@ function finish() {
 
 onMounted(() => {
   if (reducedMotion) {
-    gsap.set([boxRef.value, kickerRef.value, nameRef.value, subRef.value], { opacity: 1 })
-    gsap.set(ruleRef.value, { scaleX: 1 })
-    gsap.delayedCall(1.2, () =>
+    gsap.set([kickerRef.value, nameRef.value, subRef.value], { opacity: 1 })
+    brushRef.value?.paint(0)
+    gsap.delayedCall(1.6, () =>
       gsap.to(rootRef.value, { opacity: 0, duration: 0.4, onComplete: finish })
     )
     return
@@ -44,37 +48,34 @@ onMounted(() => {
 
   tl = gsap.timeline({ onComplete: finish })
 
-  // Card snaps in, overshoots, settles.
   tl.fromTo(
-    boxRef.value,
-    { opacity: 0, scale: 0.86, rotate: -2.5 },
-    { opacity: 1, scale: 1, rotate: 0, duration: 0.75, ease: EASE.snap }
+    kickerRef.value,
+    { opacity: 0, y: 10 },
+    { opacity: 1, y: 0, duration: 0.6, ease: EASE.settle },
+    // Give the new sky a moment to be brushed in first.
+    0.7
   )
-    .fromTo(
-      kickerRef.value,
-      { opacity: 0, y: 10 },
-      { opacity: 1, y: 0, duration: 0.4, ease: EASE.pop },
-      '-=0.35'
-    )
-    // Name wipes on left to right, like a title being painted in.
+    // The brush lays down a swash, and the name is painted in right behind it.
+    .add(() => {
+      brushRef.value?.paint(0)
+    }, 1.0)
     .fromTo(
       nameRef.value,
-      { clipPath: 'inset(0 100% 0 0)', y: 14 },
-      { clipPath: 'inset(0 0% 0 0)', y: 0, duration: 0.85, ease: EASE.settle },
-      '-=0.2'
+      { clipPath: 'inset(-20% 110% -20% -10%)', y: 8, rotate: -1.5 },
+      { clipPath: 'inset(-20% -10% -20% -10%)', y: 0, rotate: 0, duration: 1.0, ease: 'power2.inOut' },
+      1.2
     )
-    .fromTo(ruleRef.value, { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: EASE.pop }, '-=0.5')
 
   if (props.episodeTitle) {
     tl.fromTo(
       subRef.value,
       { opacity: 0, y: 12 },
-      { opacity: 1, y: 0, duration: 0.6, ease: EASE.pop },
-      '-=0.3'
+      { opacity: 1, y: 0, duration: 0.7, ease: EASE.settle },
+      '-=0.2'
     )
   }
 
-  tl.to({}, { duration: props.hold ?? 1.7 })
+  tl.to({}, { duration: props.hold ?? 1.9 })
   tl.to(rootRef.value, { opacity: 0, scale: 1.04, duration: 0.8, ease: EASE.travel })
 })
 
@@ -89,22 +90,36 @@ function skip() {
 <template>
   <div
     ref="root"
-    class="fixed inset-0 z-30 flex items-center justify-center bg-zinc-950 px-6"
+    class="fixed inset-0 z-30 flex cursor-pointer items-center justify-center px-4"
     @click="skip"
   >
-    <div ref="box" class="w-full max-w-lg border border-zinc-700/70 px-8 py-10 text-center opacity-0">
-      <p ref="kicker" class="text-[10px] uppercase tracking-[0.5em] text-amber-300/70 opacity-0">
-        CBSD
+    <div class="w-full max-w-xl text-center">
+      <p ref="kicker" class="font-hand text-2xl text-(--ink) opacity-0 sm:text-3xl">
+        {{ moodLabel ?? 'a letter' }}, for
       </p>
-      <p ref="nameEl" class="mt-4 font-serif text-6xl text-zinc-50 sm:text-7xl">{{ name }}</p>
-      <div ref="rule" class="mx-auto mt-5 h-px w-24 origin-center bg-amber-300/60"></div>
+      <div class="relative mx-auto mt-2 w-fit px-6 sm:px-10">
+        <BrushStroke
+          ref="brush"
+          class="absolute inset-x-0 top-1/2 h-[120%] w-full -translate-y-1/2"
+          :autoplay="false"
+          :variant="variant"
+          :duration="0.85"
+        />
+        <p
+          ref="nameEl"
+          class="relative font-serif text-[clamp(3.25rem,16vw,6rem)] leading-none text-(--ink) [text-shadow:0_2px_24px_rgba(0,0,0,0.15)]"
+        >
+          {{ name }}
+        </p>
+      </div>
       <p
         v-if="episodeTitle"
         ref="sub"
-        class="mt-5 font-serif text-lg italic text-zinc-400 opacity-0 sm:text-xl"
+        class="mx-auto mt-6 max-w-md font-serif text-lg italic text-(--muted) opacity-0 sm:text-xl"
       >
         {{ episodeTitle }}
       </p>
+      <p class="mt-10 text-[11px] uppercase tracking-[0.3em] text-(--muted)/70">tap to skip</p>
     </div>
   </div>
 </template>

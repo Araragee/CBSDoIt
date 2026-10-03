@@ -114,7 +114,7 @@ defineExpose({ show, hide })
         stroke-width="1.8"
         stroke-linecap="round"
         stroke-linejoin="round"
-        class="absolute h-[9vmin] w-[9vmin] text-amber-300 opacity-0 drop-shadow-[0_0_12px_rgba(251,191,36,0.35)]"
+        class="absolute h-[9vmin] w-[9vmin] text-(--accent) opacity-0 drop-shadow-[0_0_12px_var(--accent)]"
         :class="s.at"
       >
         <path :d="s.d" pathLength="1" stroke-dasharray="1" />

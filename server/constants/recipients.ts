@@ -6,6 +6,8 @@
  * `server/constants/letters/<slug>.md`, and drop `public/images/solo/<slug>.jpg`.
  */
 
+import type { MoodId } from './moods.js';
+
 export interface Recipient {
   /** Unique unlock code. Compared case-insensitively, dashes/spaces ignored. */
   code: string;
@@ -26,6 +28,12 @@ export interface Recipient {
   episodeTitle?: string;
   /** Optional per-person override for the final one-liner. */
   closing?: string;
+  /**
+   * Force a weather/ambiance instead of letting the letter decide. One of
+   * sunrise, rain, starlight, blossom, autumn, fireflies, snow, ocean
+   * (see server/constants/moods.ts).
+   */
+  mood?: MoodId;
 }
 
 /** Group shot everyone starts and ends on. Built with tools/collage.html. */

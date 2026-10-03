@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import gsap from 'gsap'
-import Lenis from 'lenis'
 import BrushStroke from '@/components/BrushStroke.vue'
 import { EASE } from '@/constants/motion'
 import { toWords } from '@/utils/markdown'
+import { useSlideSnap } from '@/composables/useSlideSnap'
 
 const props = defineProps<{
   name: string
@@ -46,8 +46,7 @@ const reducedMotion =
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let observer: IntersectionObserver | null = null
-let lenis: Lenis | null = null
-let raf = 0
+const snap = useSlideSnap()
 
 onMounted(() => {
   const root = rootRef.value!
@@ -58,15 +57,8 @@ onMounted(() => {
   // Tilt lives in GSAP, not a class — GSAP owns transform on these elements.
   photos.forEach((el, i) => gsap.set(el, { rotate: (i + v) % 2 ? 3.5 : -3.5 }))
 
-  if (!reducedMotion) {
-    // Smooth, weighted scrolling — the letter glides instead of jumping.
-    lenis = new Lenis({ wrapper: root, content: contentRef.value!, lerp: 0.085, smoothWheel: true })
-    const tick = (time: number) => {
-      lenis?.raf(time)
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-  }
+  // Each part pins in place; arrows and flicks glide exactly one part.
+  snap.mount(root, contentRef.value!, Array.from(sections))
 
   if (reducedMotion) {
     greetBrush()?.paint(0)
@@ -107,21 +99,47 @@ onMounted(() => {
   sections.forEach((section) => observer!.observe(section))
 })
 
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  cancelAnimationFrame(raf)
-  lenis?.destroy()
-})
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
   <div ref="root" class="fixed inset-0 z-20 overflow-y-auto overscroll-contain">
+    <!-- Where you are in the letter; tap a dot to jump there. -->
+    <nav
+      class="fixed top-1/2 right-1 z-30 flex -translate-y-1/2 flex-col gap-2.5 sm:right-5"
+      aria-label="Letter parts"
+    >
+      <button
+        v-for="i in snap.count.value"
+        :key="i"
+        type="button"
+        class="group grid h-6 w-6 place-items-center"
+        :aria-label="i === snap.count.value ? 'End' : `Part ${i}`"
+        :aria-current="snap.active.value === i - 1 ? 'step' : undefined"
+        @click="snap.goTo(i - 1)"
+      >
+        <span
+          class="block w-1.5 rounded-full bg-(--ink) transition-all duration-500"
+          :class="snap.active.value === i - 1 ? 'h-5 opacity-90' : 'h-1.5 opacity-35 group-hover:opacity-70'"
+        ></span>
+      </button>
+    </nav>
+
+    <!-- First-slide nudge: fades once they've moved on. -->
+    <p
+      class="pointer-events-none fixed inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-30 text-center text-[11px] tracking-[0.25em] text-(--muted) uppercase transition-opacity duration-700"
+      :class="snap.active.value === 0 ? 'opacity-80' : 'opacity-0'"
+      aria-hidden="true"
+    >
+      scroll or press ↓
+    </p>
+
     <div ref="content">
       <section
         v-for="(paragraphs, index) in slides"
         :key="index"
         data-slide
-        class="flex min-h-dvh items-center justify-center px-4 py-16 sm:px-8 sm:py-20"
+        class="flex min-h-dvh items-center justify-center py-16 pr-9 pl-3 sm:px-12 sm:py-20"
       >
         <div
           class="flex w-full max-w-5xl flex-col items-center gap-8 md:gap-12"

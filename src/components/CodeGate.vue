@@ -12,6 +12,8 @@ const props = defineProps<{
 const emit = defineEmits<{ submit: [code: string] }>()
 
 const code = ref('')
+// Typing again clears the red "wrong code" state until the next try.
+const edited = ref(false)
 const rootRef = useTemplateRef<HTMLElement>('root')
 const envRef = useTemplateRef<HTMLElement>('env')
 const flapRef = useTemplateRef<HTMLElement>('flap')
@@ -24,8 +26,24 @@ const reducedMotion =
 
 let float: gsap.core.Tween | null = null
 
+// Codes are XXXX-XXXX: keep letters and digits, uppercase, and put the
+// hyphen in for them. The server ignores it either way.
+function onType(e: Event) {
+  const el = e.target as HTMLInputElement
+  const clean = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  // Keep the caret after the same character when editing mid-code.
+  const before = clean(el.value.slice(0, el.selectionStart ?? el.value.length)).length
+  const raw = clean(el.value).slice(0, 8)
+  code.value = raw.length > 4 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw
+  el.value = code.value
+  const caret = Math.min(before, 8) + (before > 4 ? 1 : 0)
+  el.setSelectionRange(caret, caret)
+  edited.value = true
+}
+
 function onSubmit() {
   if (props.loading || !code.value.trim()) return
+  edited.value = false
   emit('submit', code.value)
 }
 
@@ -179,29 +197,41 @@ defineExpose({ open })
     <div ref="form" class="w-full max-w-xs space-y-3">
       <form data-in class="space-y-3" @submit.prevent="onSubmit">
         <label for="code" class="sr-only">Your code</label>
-        <input
-          id="code"
-          v-model="code"
-          type="text"
-          inputmode="text"
-          autocomplete="off"
-          autocapitalize="characters"
-          spellcheck="false"
-          placeholder="XXXX-XXXX"
-          class="w-full rounded-full border border-white/20 bg-white/10 px-5 py-3.5 text-center font-mono text-lg tracking-[0.25em] text-(--ink) uppercase shadow-inner backdrop-blur-md placeholder:text-(--muted)/60 focus:border-(--accent) focus:ring-2 focus:ring-(--accent)/35 focus:outline-none"
-        />
+        <div class="tag-field">
+          <input
+            id="code"
+            :value="code"
+            type="text"
+            inputmode="text"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            maxlength="9"
+            placeholder="XXXX-XXXX"
+            :aria-invalid="error && !edited ? 'true' : undefined"
+            aria-describedby="code-hint"
+            class="tag-input"
+            @input="onType"
+          />
+        </div>
         <button
           type="submit"
           :disabled="loading || !code.trim()"
-          class="w-full rounded-full bg-(--accent) px-5 py-3.5 text-sm font-semibold tracking-wide text-(--on-accent) shadow-lg shadow-black/30 transition hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0"
+          class="btn-foil w-full"
         >
           {{ loading ? 'Breaking the seal…' : 'Break the seal' }}
         </button>
       </form>
-      <p data-in class="text-xs leading-relaxed text-(--muted)">
+      <p id="code-hint" data-in class="text-xs leading-relaxed text-(--muted)">
         Type the code I gave you. It opens your letter and only yours.
       </p>
-      <p v-if="error" role="alert" class="text-sm font-medium text-[#ff9a9a]">{{ error }}</p>
+      <p
+        v-if="error && !edited"
+        role="alert"
+        class="mx-auto w-fit rounded-full bg-[#5a0f1c]/70 px-4 py-1.5 text-sm font-medium text-[#ffd9dc] ring-1 ring-[#ff9aa6]/30 backdrop-blur-sm"
+      >
+        {{ error }}
+      </p>
     </div>
   </div>
 </template>

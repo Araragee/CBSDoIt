@@ -135,3 +135,171 @@
     background-position: 0% 0;
   }
 }
+
+@layer components {
+  /* ── Buttons: gold foil with a stitched ribbon edge ─────────────────────
+     Same gold as the foil names and the paper frame, so it reads as part of
+     the stationery whatever the mood. */
+  .btn-foil {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    padding: 0.95rem 2.1rem;
+    font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 60;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    color: #3b2409;
+    text-shadow: 0 1px 0 rgba(255, 244, 210, 0.65);
+    background: linear-gradient(180deg, #fbecb8 0%, #e8c46c 42%, #c99a3d 58%, #e6c375 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.75),
+      inset 0 -2px 0 rgba(120, 80, 20, 0.3),
+      0 0 0 1px rgba(110, 72, 18, 0.5),
+      0 12px 26px -10px rgba(0, 0, 0, 0.55),
+      0 2px 5px rgba(0, 0, 0, 0.18);
+    transition:
+      transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+      box-shadow 0.25s ease,
+      filter 0.25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* The stitching. */
+  .btn-foil::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: inherit;
+    border: 1px dashed rgba(110, 70, 15, 0.42);
+    pointer-events: none;
+  }
+  /* A glint of light across the foil. Painted over the background, under the text. */
+  .btn-foil::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.7) 48%, rgba(255, 255, 255, 0.15) 56%, transparent 70%);
+    transform: translateX(-130%);
+    pointer-events: none;
+  }
+  .btn-foil:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      inset 0 -2px 0 rgba(120, 80, 20, 0.3),
+      0 0 0 1px rgba(110, 72, 18, 0.55),
+      0 18px 32px -12px rgba(0, 0, 0, 0.6),
+      0 0 24px -4px rgba(246, 210, 120, 0.55);
+  }
+  .btn-foil:hover:not(:disabled)::after {
+    transform: translateX(130%);
+    transition: transform 0.9s ease;
+  }
+  .btn-foil:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+    transition-duration: 0.08s;
+    box-shadow:
+      inset 0 2px 6px rgba(90, 55, 10, 0.45),
+      0 0 0 1px rgba(110, 72, 18, 0.6),
+      0 4px 10px -4px rgba(0, 0, 0, 0.45);
+  }
+  .btn-foil:focus-visible {
+    outline: 2px solid var(--gold-b);
+    outline-offset: 4px;
+  }
+  .btn-foil:disabled {
+    cursor: not-allowed;
+    filter: saturate(0.55) brightness(0.9);
+    opacity: 0.8;
+  }
+  /* For the one button that's waiting on you: a glint every few seconds. */
+  .btn-glint:not(:disabled)::after {
+    animation: btn-glint 4.5s ease-in-out 1.2s infinite;
+  }
+  @keyframes btn-glint {
+    0% { transform: translateX(-130%); }
+    22%, 100% { transform: translateX(130%); }
+  }
+
+  /* ── Text field: a cream gift tag with a brass eyelet ──────────────────── */
+  .tag-field {
+    position: relative;
+    filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.35));
+  }
+  /* Eyelet, punched through the tag so the sky shows. */
+  .tag-field::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 1.05rem;
+    width: 0.8rem;
+    height: 0.8rem;
+    translate: 0 -50%;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--sky-top) 0 0.2rem, #8a6420 0.22rem, #e8c46c 0.3rem, #a8792a 0.4rem);
+    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.4);
+    z-index: 1;
+    pointer-events: none;
+  }
+  .tag-input {
+    width: 100%;
+    border-radius: 0.85rem;
+    padding: 0.85rem 2.6rem;
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(130% 120% at 50% 0%, transparent 55%, rgba(150, 110, 60, 0.14) 100%),
+      repeating-linear-gradient(0deg, rgba(120, 90, 50, 0.04) 0 1px, transparent 1px 6px);
+    border: 1px solid rgba(168, 121, 42, 0.75);
+    /* A second gold rule inset from the edge, like the letter paper. */
+    box-shadow:
+      inset 0 0 0 4px var(--paper),
+      inset 0 0 0 5px rgba(201, 167, 92, 0.6);
+    color: var(--paper-ink);
+    caret-color: var(--seal);
+    font-family: var(--font-serif);
+    font-variation-settings: 'SOFT' 60;
+    font-size: 1.3rem;
+    font-weight: 500;
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: 0.2em;
+    text-align: center;
+    text-transform: uppercase;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+  .tag-input::placeholder {
+    color: rgba(138, 111, 88, 0.45);
+    letter-spacing: 0.2em;
+  }
+  .tag-input:focus {
+    outline: none;
+    border-color: #c99a3d;
+    box-shadow:
+      inset 0 0 0 4px var(--paper),
+      inset 0 0 0 5px rgba(201, 154, 61, 0.9),
+      0 0 0 3px rgba(246, 227, 163, 0.45),
+      0 0 22px rgba(246, 210, 120, 0.35);
+  }
+  .tag-input[aria-invalid='true'] {
+    border-color: #a3283a;
+    box-shadow:
+      inset 0 0 0 4px var(--paper),
+      inset 0 0 0 5px rgba(163, 40, 58, 0.55),
+      0 0 0 3px rgba(255, 140, 150, 0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-foil,
+  .btn-foil::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

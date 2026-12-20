@@ -238,7 +238,7 @@ onBeforeUnmount(() => observer?.disconnect())
         </p>
         <button
           data-reveal
-          class="rounded-full bg-(--accent) px-8 py-3.5 text-sm font-semibold text-(--on-accent) shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:shadow-xl"
+          class="btn-foil"
           @click="$emit('finish')"
         >
           Back to all of us ✦

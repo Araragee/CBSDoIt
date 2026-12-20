@@ -239,7 +239,7 @@ async function finish() {
       >
         <button
           :disabled="busy"
-          class="rounded-full bg-(--accent) px-8 py-3.5 text-sm font-semibold text-(--on-accent) shadow-xl shadow-black/25 transition hover:-translate-y-0.5 hover:shadow-2xl disabled:opacity-40"
+          class="btn-foil btn-glint"
           @click="stage === 'group' ? open() : read()"
         >
           {{ stage === 'group' ? 'Unwrap your letter ✦' : `Read what I wrote, ${letter.name}` }}

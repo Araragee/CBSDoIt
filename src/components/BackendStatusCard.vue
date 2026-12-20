@@ -23,7 +23,7 @@ const emit = defineEmits<{
         </div>
         <div>
           <h3 class="text-sm font-semibold text-slate-200">TS Express Backend</h3>
-          <p class="text-xs text-slate-400">Node API (Port 3001)</p>
+          <p class="text-xs text-slate-400">Node API (Port 3280)</p>
         </div>
       </div>
       <button 

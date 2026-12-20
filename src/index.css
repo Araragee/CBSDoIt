@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
-  --font-hand: 'Caveat', 'Bradley Hand', cursive;
+  --font-sans: 'Plus Jakarta Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-hand: 'Caveat Variable', 'Bradley Hand', 'Segoe Print', cursive;
 }
 
 /* Overwritten at runtime from src/constants/moods.ts — these are the gate's. */
@@ -31,11 +32,22 @@
 
 @layer base {
   body {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     /* Shown for the instant before WebGL draws, and if it can't. */
     background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom)) fixed;
     color: var(--ink);
     overflow-x: hidden;
+  }
+}
+
+@layer base {
+  /* Fraunces' SOFT axis rounds the terminals: warmer, more Christmas-card than
+     book. opsz stays automatic so big headings get the high-contrast cut. */
+  .font-serif {
+    font-variation-settings: 'SOFT' 60;
+  }
+  /* Caveat at its default weight is thin over a busy sky. */
+  .font-hand {
+    font-weight: 600;
   }
 }
 

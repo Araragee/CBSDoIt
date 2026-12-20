@@ -183,7 +183,7 @@ onBeforeUnmount(() => observer?.disconnect())
             >
               <div class="grid h-full w-full place-items-center border border-white/50 text-center leading-none text-white">
                 <span class="text-xl sm:text-2xl">✦</span>
-                <span class="font-serif text-[9px] tracking-[0.2em] uppercase">Pasko<br />{{ year }}</span>
+                <span class="font-serif text-[10px] font-semibold tracking-[0.18em] uppercase">Pasko<br />{{ year }}</span>
               </div>
             </div>
 
@@ -204,7 +204,7 @@ onBeforeUnmount(() => observer?.disconnect())
               <p
                 v-for="(words, i) in paragraphs"
                 :key="i"
-                class="font-serif text-[clamp(1.15rem,4.3vw,1.6rem)] leading-[1.6] font-light text-(--paper-ink)"
+                class="font-serif text-[clamp(1.15rem,4.3vw,1.6rem)] leading-[1.6] font-[350] text-(--paper-ink)"
               >
                 <span v-for="(word, w) in words" :key="w" data-reveal class="inline-block">
                   <span

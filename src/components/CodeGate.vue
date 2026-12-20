@@ -110,7 +110,7 @@ defineExpose({ open })
     class="relative z-10 flex min-h-dvh flex-col items-center justify-center gap-[clamp(1rem,3.5vh,2rem)] px-4 pt-[max(4.5rem,7vh)] pb-[max(2.5rem,16vh)] text-center"
   >
     <div class="space-y-2">
-      <p data-in class="font-hand text-[clamp(1.5rem,5.5vw,2rem)] leading-none text-(--accent)">
+      <p data-in class="font-hand text-[clamp(1.5rem,5.5vw,2rem)] leading-none text-(--accent) [text-shadow:0_1px_10px_rgba(0,0,0,0.45)]">
         Merry Christmas ✦
       </p>
       <h1

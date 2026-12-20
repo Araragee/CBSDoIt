@@ -5,6 +5,7 @@ import AmbianceStage from '@/components/AmbianceStage.vue'
 import CodeGate from '@/components/CodeGate.vue'
 import DoodleStickers from '@/components/DoodleStickers.vue'
 import EpisodeCard from '@/components/EpisodeCard.vue'
+import GiftButton from '@/components/GiftButton.vue'
 import HangingOrnaments from '@/components/HangingOrnaments.vue'
 import HandwrittenLine from '@/components/HandwrittenLine.vue'
 import LetterScroll from '@/components/LetterScroll.vue'
@@ -237,13 +238,9 @@ async function finish() {
         v-if="stage === 'group' || stage === 'solo'"
         class="fixed inset-x-0 bottom-[max(6vh,env(safe-area-inset-bottom))] z-10 flex justify-center px-4"
       >
-        <button
-          :disabled="busy"
-          class="btn-foil btn-glint"
-          @click="stage === 'group' ? open() : read()"
-        >
+        <GiftButton nudge :disabled="busy" @click="stage === 'group' ? open() : read()">
           {{ stage === 'group' ? 'Unwrap your letter ✦' : `Read what I wrote, ${letter.name}` }}
-        </button>
+        </GiftButton>
       </div>
 
       <div

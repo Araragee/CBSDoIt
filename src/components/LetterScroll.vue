@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import gsap from 'gsap'
 import BrushStroke from '@/components/BrushStroke.vue'
+import GiftButton from '@/components/GiftButton.vue'
 import WaxSeal from '@/components/WaxSeal.vue'
 import { EASE } from '@/constants/motion'
 import { toWords } from '@/utils/markdown'
@@ -236,13 +237,7 @@ onBeforeUnmount(() => observer?.disconnect())
         <p data-reveal class="font-hand text-[clamp(1.6rem,6vw,2.2rem)] text-(--ink) [text-shadow:0_1px_14px_rgba(0,0,0,0.35)]">
           Merry Christmas ♡
         </p>
-        <button
-          data-reveal
-          class="btn-foil"
-          @click="$emit('finish')"
-        >
-          Back to all of us ✦
-        </button>
+        <GiftButton data-reveal @click="$emit('finish')">Back to all of us ✦</GiftButton>
       </section>
     </div>
   </div>

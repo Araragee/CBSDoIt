@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import gsap from 'gsap'
+import GiftButton from '@/components/GiftButton.vue'
 import WaxSeal from '@/components/WaxSeal.vue'
 import { EASE } from '@/constants/motion'
 
@@ -214,13 +215,9 @@ defineExpose({ open })
             @input="onType"
           />
         </div>
-        <button
-          type="submit"
-          :disabled="loading || !code.trim()"
-          class="btn-foil w-full"
-        >
+        <GiftButton type="submit" block class="mt-6" :disabled="loading || !code.trim()">
           {{ loading ? 'Breaking the seal…' : 'Break the seal' }}
-        </button>
+        </GiftButton>
       </form>
       <p id="code-hint" data-in class="text-xs leading-relaxed text-(--muted)">
         Type the code I gave you. It opens your letter and only yours.

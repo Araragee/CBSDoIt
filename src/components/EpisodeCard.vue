@@ -94,7 +94,7 @@ function skip() {
     @click="skip"
   >
     <div class="w-full max-w-xl text-center">
-      <p ref="kicker" class="font-hand text-2xl text-(--ink) opacity-0 sm:text-3xl">
+      <p ref="kicker" class="font-hand text-2xl text-(--ink) opacity-0 [text-shadow:0_1px_12px_rgba(0,0,0,0.3)] sm:text-3xl">
         {{ moodLabel ?? 'a letter' }}, for
       </p>
       <div class="relative mx-auto mt-2 w-fit px-6 sm:px-10">
@@ -107,7 +107,7 @@ function skip() {
         />
         <p
           ref="nameEl"
-          class="relative font-serif text-[clamp(3.25rem,16vw,6rem)] leading-none text-(--ink) [text-shadow:0_2px_24px_rgba(0,0,0,0.15)]"
+          class="foil relative px-1 pb-2 font-serif text-[clamp(3.25rem,15vw,5.75rem)] leading-[1.1] font-medium italic"
         >
           {{ name }}
         </p>

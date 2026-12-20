@@ -49,7 +49,7 @@ const LEXICON: Record<MoodId, string[]> = {
   starlight: [
     'dream', 'wish', 'star', 'night', 'sky', 'moon', 'wonder', 'magic', 'shine',
     'universe', 'imagin', 'someday', 'late', 'midnight', 'pangarap', 'bituin',
-    'gabi', 'buwan', 'puyat',
+    'gabi', 'buwan', 'puyat', 'noche buena', 'parol', 'simbang gabi',
   ],
   // Sweetness, kindness, care.
   blossom: [
@@ -72,8 +72,8 @@ const LEXICON: Record<MoodId, string[]> = {
   // Warmth, home, gratitude.
   snow: [
     'warm', 'hug', 'cozy', 'home', 'family', 'thank', 'grateful', 'comfort',
-    'blanket', 'coffee', 'tea', 'holiday', 'christmas', 'yakap', 'bahay',
-    'pamilya', 'salamat', 'init', 'kape',
+    'blanket', 'coffee', 'tea', 'holiday', 'yakap', 'bahay',
+    'pamilya', 'salamat', 'init', 'kape', 'hot choco', 'tsokolate', 'regalo', 'gift',
   ],
   // Adventure, fun, chaos, energy.
   ocean: [

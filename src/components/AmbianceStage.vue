@@ -55,21 +55,30 @@ const MAX_COUNT = 2400
 const CAMERA_Z = 5
 const FOV = 45
 
+/** One scene's worth of sky uniforms; the shader paints `uNext` over `uPrev`. */
+function makeScene() {
+  return {
+    top: new Color(),
+    bottom: new Color(),
+    glow: new Color(),
+    glowPos: new Vector2(0.5, 0.5),
+    mist: 0,
+    trees: new Color(),
+    ground: new Color(),
+    aurora: 0,
+    star: 0,
+  }
+}
+type SceneUniform = ReturnType<typeof makeScene>
+
 const sky = {
   uTime: { value: 0 },
   uAspect: { value: 1 },
   uReveal: { value: 1 },
   uSeed: { value: 0 },
-  uTop: { value: new Color() },
-  uBottom: { value: new Color() },
-  uGlow: { value: new Color() },
-  uGlowPos: { value: new Vector2(0.5, 0.5) },
-  uMist: { value: 0 },
-  uPrevTop: { value: new Color() },
-  uPrevBottom: { value: new Color() },
-  uPrevGlow: { value: new Color() },
-  uPrevGlowPos: { value: new Vector2(0.5, 0.5) },
-  uPrevMist: { value: 0 },
+  uLean: { value: new Vector2() },
+  uNext: { value: makeScene() },
+  uPrev: { value: makeScene() },
 }
 
 const weather = {
@@ -83,6 +92,7 @@ const weather = {
   uPixelRatio: { value: 1 },
   uColorA: { value: new Color() },
   uColorB: { value: new Color() },
+  uColorC: { value: new Color() },
   uOpacity: { value: 0 },
   uGlow: { value: 0 },
 }
@@ -140,18 +150,30 @@ function vary(hex: string, seed: number) {
   return new Color(hex).offsetHSL((seed - 0.5) * 0.06, (seed - 0.5) * 0.1, (seed - 0.5) * 0.04)
 }
 
-function applySky(mood: Mood, seed: number) {
-  sky.uPrevTop.value.copy(sky.uTop.value)
-  sky.uPrevBottom.value.copy(sky.uBottom.value)
-  sky.uPrevGlow.value.copy(sky.uGlow.value)
-  sky.uPrevGlowPos.value.copy(sky.uGlowPos.value)
-  sky.uPrevMist.value = sky.uMist.value
+function copyScene(to: SceneUniform, from: SceneUniform) {
+  to.top.copy(from.top)
+  to.bottom.copy(from.bottom)
+  to.glow.copy(from.glow)
+  to.glowPos.copy(from.glowPos)
+  to.mist = from.mist
+  to.trees.copy(from.trees)
+  to.ground.copy(from.ground)
+  to.aurora = from.aurora
+  to.star = from.star
+}
 
-  sky.uTop.value.copy(vary(mood.sky.top, seed))
-  sky.uBottom.value.copy(vary(mood.sky.bottom, 1 - seed))
-  sky.uGlow.value.copy(vary(mood.sky.glow, seed))
-  sky.uGlowPos.value.set(0.2 + seed * 0.6, mood.sky.glowY)
-  sky.uMist.value = mood.sky.mist
+function applySky(mood: Mood, seed: number) {
+  const next = sky.uNext.value
+  copyScene(sky.uPrev.value, next)
+  next.top.copy(vary(mood.sky.top, seed))
+  next.bottom.copy(vary(mood.sky.bottom, 1 - seed))
+  next.glow.copy(vary(mood.sky.glow, seed))
+  next.glowPos.set(0.2 + seed * 0.6, mood.sky.glowY)
+  next.mist = mood.sky.mist
+  next.trees.copy(vary(mood.sky.trees, seed))
+  next.ground.copy(vary(mood.sky.ground, seed))
+  next.aurora = mood.sky.aurora
+  next.star = mood.sky.star
   sky.uSeed.value = seed
 }
 
@@ -166,9 +188,10 @@ function applyWeather(mood: Mood, seed: number) {
   weather.uSize.value = w.size
   weather.uColorA.value.set(w.colors[0])
   weather.uColorB.value.set(w.colors[1])
+  weather.uColorC.value.set(w.colors[2])
   weather.uGlow.value = w.bloom
   weatherGeometry.setDrawRange(0, Math.min(MAX_COUNT, Math.round(w.count * DENSITY)))
-  const glows = w.kind === 'fireflies' || w.kind === 'stars' || w.kind === 'motes' || w.kind === 'bubbles'
+  const glows = w.kind !== 'snow'
   weatherMaterial.blending = glows ? AdditiveBlending : NormalBlending
   weatherMaterial.needsUpdate = true
   if (bloom) bloom.intensity = 0.4 + w.bloom * 0.6
@@ -274,6 +297,8 @@ onMounted(() => {
     camera.position.x = lean.x * 0.35
     camera.position.y = -lean.y * 0.22
     camera.lookAt(0, 0, -2)
+    // The painted tree lines lean with it, near ones more than far.
+    sky.uLean.value.copy(lean)
     composer!.render()
   }
   loop()

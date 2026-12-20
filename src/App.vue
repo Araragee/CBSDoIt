@@ -5,6 +5,7 @@ import AmbianceStage from '@/components/AmbianceStage.vue'
 import CodeGate from '@/components/CodeGate.vue'
 import DoodleStickers from '@/components/DoodleStickers.vue'
 import EpisodeCard from '@/components/EpisodeCard.vue'
+import HangingOrnaments from '@/components/HangingOrnaments.vue'
 import HandwrittenLine from '@/components/HandwrittenLine.vue'
 import LetterScroll from '@/components/LetterScroll.vue'
 import ParticleStage from '@/components/ParticleStage.vue'
@@ -22,15 +23,19 @@ const { letter, loading, error, unlock } = useLetter()
 const PETALS_AMBIENT = 0.15
 // The mood's own weather carries the reading view now.
 const PETALS_READING = 0
-const PETALS_BLOOM = 1
+const PETALS_BLOOM = 0.5
 
 const stage = ref<Stage>('gate')
 const busy = ref(false)
 const groupOk = ref(true)
 const soloOk = ref(true)
 const closingVisible = ref(false)
+/** Baubles hang over the envelope, the title card and the finale. */
+const ornamentsUp = ref(true)
 
 const ambiance = useTemplateRef<InstanceType<typeof AmbianceStage>>('ambiance')
+const gate = useTemplateRef<InstanceType<typeof CodeGate>>('gate')
+const ornaments = useTemplateRef<InstanceType<typeof HangingOrnaments>>('ornaments')
 const particles = useTemplateRef<InstanceType<typeof ParticleStage>>('particles')
 const stickers = useTemplateRef<InstanceType<typeof DoodleStickers>>('stickers')
 const groupImg = useTemplateRef<HTMLImageElement>('groupImg')
@@ -62,7 +67,9 @@ function settle(photoOk: boolean) {
 
 async function onUnlock(code: string) {
   if (!(await unlock(code))) return
-  // Their sky is brushed over the evening while the title card plays.
+  // The seal breaks and the letter slides out before anything else changes.
+  await gate.value!.open()
+  // Their scene is brushed over the silent night while the title card plays.
   applyMoodVars(mood.value)
   ambiance.value!.setMood(mood.value, seed.value)
   stage.value = 'intro'
@@ -70,6 +77,7 @@ async function onUnlock(code: string) {
 
 /** Title card is done — bring the group photo up behind it. */
 async function onIntroDone() {
+  ornaments.value?.leave().then(() => (ornamentsUp.value = false))
   stage.value = 'group'
   await nextTick()
   particles.value!.tint(...mood.value.petalTint)
@@ -163,6 +171,7 @@ async function finish() {
   await settle(groupOk.value)
   // Petals open all the way up and never stop.
   particles.value!.petals(PETALS_BLOOM, 2.5)
+  ornamentsUp.value = true
   closingVisible.value = true
   busy.value = false
 }
@@ -171,8 +180,15 @@ async function finish() {
 <template>
   <main class="relative min-h-dvh text-(--ink)">
     <AmbianceStage ref="ambiance" />
+    <HangingOrnaments v-if="ornamentsUp" ref="ornaments" />
 
-    <CodeGate v-if="stage === 'gate'" :loading="loading" :error="error" @submit="onUnlock" />
+    <CodeGate
+      v-if="stage === 'gate'"
+      ref="gate"
+      :loading="loading"
+      :error="error"
+      @submit="onUnlock"
+    />
 
     <template v-else-if="letter">
       <ParticleStage ref="particles" />
@@ -226,13 +242,30 @@ async function finish() {
           class="rounded-full bg-(--accent) px-8 py-3.5 text-sm font-semibold text-(--on-accent) shadow-xl shadow-black/25 transition hover:-translate-y-0.5 hover:shadow-2xl disabled:opacity-40"
           @click="stage === 'group' ? open() : read()"
         >
-          {{ stage === 'group' ? 'Open your letter' : `Read what I wrote, ${letter.name}` }}
+          {{ stage === 'group' ? 'Unwrap your letter ✦' : `Read what I wrote, ${letter.name}` }}
         </button>
       </div>
 
-      <div v-if="closingVisible" class="fixed inset-x-0 bottom-[max(7vh,env(safe-area-inset-bottom))] z-10 px-4 text-center">
-        <HandwrittenLine :text="letter.closing" :variant="variant + 1" />
+      <div
+        v-if="closingVisible"
+        class="fixed inset-x-0 bottom-[max(5vh,env(safe-area-inset-bottom))] z-10 space-y-1 px-4 text-center"
+      >
+        <p class="foil-in foil font-serif text-[clamp(1.5rem,5.5vw,2.4rem)] italic">Merry Christmas</p>
+        <HandwrittenLine :text="letter.closing" :variant="variant + 1" :delay="1.1" />
       </div>
     </template>
   </main>
 </template>
+
+<style scoped>
+/* The finale's foil line rises in a beat before the handwriting starts. */
+.foil-in {
+  animation: rise-in 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+</style>

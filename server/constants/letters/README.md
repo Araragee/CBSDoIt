@@ -27,19 +27,19 @@ matching code. They are never part of the client bundle.
 
 ## Weather / ambiance
 
-Each page gets its own sky, weather and palette, picked **from what the letter
+Each page gets its own Christmas scene — sky, snowy tree line, weather and palette — picked **from what the letter
 says** (`server/constants/moods.ts`):
 
-| Mood | What it listens for | What they see |
+| Mood | What it listens for | Christmas scene they see |
 | --- | --- | --- |
-| `sunrise` | hope, new starts, proud, kaya mo, goals | golden morning, drifting sun motes |
-| `rain` | sorry, miss, hard, tough, pasensya, lungkot | rainy window, blue-slate, rain streaks |
-| `starlight` | dreams, wishes, night, pangarap, puyat | indigo night, twinkling stars |
-| `blossom` | sweet, kind, care, love, mahal, bait | soft pink, tumbling petals |
-| `autumn` | remember, memories, laugh, years, dati, kwento | amber afternoon, falling leaves |
-| `fireflies` | calm, steady, peace, rest, pahinga, chill | green dusk, glowing fireflies |
-| `snow` | warm, hug, home, thank you, salamat, kape | cozy snowfall, lamp glow |
-| `ocean` | adventure, trips, fun, kulit, gala, saya | sea breeze, rising bubbles |
+| `sunrise` | hope, new starts, proud, kaya mo, goals | **Christmas Morning** — warm window light, golden glints, frosty pines |
+| `rain` | sorry, miss, hard, tough, pasensya, lungkot | **Silent Night** — navy sky, moon, slow heavy snow |
+| `starlight` | dreams, wishes, night, pangarap, parol, simbang gabi | **Starry Noche Buena** — indigo night, a guiding star |
+| `blossom` | sweet, kind, care, love, mahal, bait | **Peppermint & Sugarplum** — pink sky, red-and-white glitter |
+| `autumn` | remember, memories, laugh, years, dati, kwento | **Fireside** — hearth glow, embers rising |
+| `fireflies` | calm, steady, peace, rest, pahinga, chill | **Fairy Lights** — pine dusk, glowing string-light bokeh |
+| `snow` | warm, hug, home, thank you, salamat, kape, regalo | **Cozy Cabin** — snowfall, lamp glow |
+| `ocean` | adventure, trips, fun, kulit, gala, saya | **Northern Lights** — aurora curtains, light snow |
 
 A letter needs a clear winner (2+ hits, more than the runner-up). Anything
 without one, including the placeholders, gets spread across whichever moods

@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import gsap from 'gsap'
 import BrushStroke from '@/components/BrushStroke.vue'
+import WaxSeal from '@/components/WaxSeal.vue'
 import { EASE } from '@/constants/motion'
 import { toWords } from '@/utils/markdown'
 import { useSlideSnap } from '@/composables/useSlideSnap'
@@ -26,6 +27,7 @@ const greetBrush = () => greetBrushes.value?.[0]
 
 const slides = props.parts.map((part) => toWords(part))
 const v = props.variant ?? 0
+const year = new Date().getFullYear()
 
 /**
  * Photos sit in the slide's own layout rather than floating over it, so they
@@ -142,17 +144,17 @@ onBeforeUnmount(() => observer?.disconnect())
         class="flex min-h-dvh items-center justify-center py-16 pr-9 pl-3 sm:px-12 sm:py-20"
       >
         <div
-          class="flex w-full max-w-5xl flex-col items-center gap-8 md:gap-12"
+          class="flex w-full max-w-5xl flex-col items-center justify-center gap-8 md:gap-12"
           :class="(index + v) % 2 ? 'lg:flex-row-reverse' : 'lg:flex-row'"
         >
-          <!-- Polaroid with a strip of washi tape -->
+          <!-- Polaroid, taped on with candy-cane washi -->
           <figure
             v-if="photoFor(index)"
             data-photo
-            class="relative w-40 shrink-0 bg-[#fdfbf6] p-2.5 pb-9 shadow-2xl shadow-black/30 sm:w-52 lg:w-64"
+            class="relative w-40 shrink-0 bg-[#fdfbf6] p-2.5 pb-10 shadow-2xl shadow-black/35 sm:w-52 lg:w-64"
           >
             <span
-              class="absolute -top-3 left-1/2 h-6 w-20 -translate-x-1/2 rotate-[-4deg] bg-(--accent)/55 shadow-sm backdrop-blur-[1px]"
+              class="tape absolute -top-3 left-1/2 h-6 w-24 -translate-x-1/2 rotate-[-4deg] shadow-sm"
               aria-hidden="true"
             ></span>
             <img
@@ -162,29 +164,47 @@ onBeforeUnmount(() => observer?.disconnect())
               class="aspect-[4/5] w-full object-cover"
               @error="onPhotoError"
             />
+            <figcaption class="absolute inset-x-0 bottom-2 text-center font-hand text-lg text-[#6b5444]">
+              {{ name }}, {{ year }}
+            </figcaption>
           </figure>
 
+          <!-- Stationery: cream paper, gold inset rule, a stamp in the corner -->
           <article
             data-card
-            class="relative w-full max-w-xl rounded-[1.75rem] border border-(--paper-edge) bg-(--paper) px-6 py-8 shadow-2xl shadow-black/25 backdrop-blur-md sm:px-10 sm:py-11"
+            class="paper relative w-full max-w-xl rounded-[4px] px-7 pt-10 pb-8 shadow-[0_30px_60px_-12px_rgba(0,0,0,0.5),0_2px_0_rgba(255,255,255,0.6)_inset] sm:px-12 sm:pt-14 sm:pb-11"
           >
-            <div v-if="index === 0" data-greeting class="relative mb-6 w-fit">
+            <span class="paper-frame" aria-hidden="true"></span>
+
+            <div
+              v-if="index === 0"
+              class="stamp absolute top-4 right-4 h-[4.4rem] w-14 rotate-[4deg] bg-(--seal) drop-shadow-md sm:top-6 sm:right-6 sm:h-[5.4rem] sm:w-[4.25rem]"
+              aria-hidden="true"
+            >
+              <div class="grid h-full w-full place-items-center border border-white/50 text-center leading-none text-white">
+                <span class="text-xl sm:text-2xl">✦</span>
+                <span class="font-serif text-[9px] tracking-[0.2em] uppercase">Pasko<br />{{ year }}</span>
+              </div>
+            </div>
+
+            <div v-if="index === 0" data-greeting class="relative mb-6 w-fit pr-14">
               <BrushStroke
                 ref="greetBrush"
-                class="absolute -inset-x-4 top-1/2 h-[140%] w-[calc(100%+2rem)] -translate-y-1/2 opacity-70"
+                class="absolute -inset-x-4 top-1/2 h-[140%] w-[calc(100%+2rem)] -translate-y-1/2 opacity-35"
+                color="var(--accent)"
                 :autoplay="false"
                 :variant="v"
                 :duration="0.8"
               />
-              <p data-reveal class="relative font-hand text-3xl text-(--ink) sm:text-4xl">
+              <p data-reveal class="relative font-hand text-[2rem] leading-none text-(--paper-ink) sm:text-[2.6rem]">
                 Dear {{ name }},
               </p>
             </div>
-            <div class="space-y-5">
+            <div class="relative space-y-5">
               <p
                 v-for="(words, i) in paragraphs"
                 :key="i"
-                class="font-serif text-[clamp(1.25rem,4.6vw,1.75rem)] leading-[1.55] text-(--ink)"
+                class="font-serif text-[clamp(1.15rem,4.3vw,1.6rem)] leading-[1.6] font-light text-(--paper-ink)"
               >
                 <span v-for="(word, w) in words" :key="w" data-reveal class="inline-block">
                   <span
@@ -196,24 +216,32 @@ onBeforeUnmount(() => observer?.disconnect())
                 >
               </p>
             </div>
-            <p
-              class="mt-6 text-right font-hand text-xl text-(--muted)"
-              aria-hidden="true"
-            >
-              {{ index + 1 }} / {{ slides.length }}
-            </p>
+            <div class="relative mt-7 flex items-end justify-between gap-4">
+              <p class="font-hand text-lg text-(--paper-muted)" aria-hidden="true">
+                {{ index + 1 }} of {{ slides.length }}
+              </p>
+              <!-- Sealed with wax on the last page -->
+              <WaxSeal
+                v-if="index === slides.length - 1"
+                data-reveal
+                mark="♡"
+                class="-mr-2 -mb-3 w-16 rotate-[-8deg] sm:w-20"
+              />
+            </div>
           </article>
         </div>
       </section>
 
       <section data-slide class="flex min-h-[70dvh] flex-col items-center justify-center gap-4 px-6 pb-[env(safe-area-inset-bottom)]">
-        <p data-reveal class="font-hand text-2xl text-(--ink)">that's all for now ♡</p>
+        <p data-reveal class="font-hand text-[clamp(1.6rem,6vw,2.2rem)] text-(--ink) [text-shadow:0_1px_14px_rgba(0,0,0,0.35)]">
+          Merry Christmas ♡
+        </p>
         <button
           data-reveal
           class="rounded-full bg-(--accent) px-8 py-3.5 text-sm font-semibold text-(--on-accent) shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:shadow-xl"
           @click="$emit('finish')"
         >
-          Back to all of us
+          Back to all of us ✦
         </button>
       </section>
     </div>

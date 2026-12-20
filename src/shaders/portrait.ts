@@ -118,7 +118,7 @@ void main() {
   float c = cos(vAngle);
   float s = sin(vAngle);
   vec2 rot = vec2(coord.x * c - coord.y * s, coord.x * s + coord.y * c);
-  rot.x /= 0.52;
+  rot.x /= 0.8;
   float petalShape = 1.0 - smoothstep(0.30, 0.5, length(rot));
 
   float shape = mix(circle, petalShape, step(0.001, vPetal));

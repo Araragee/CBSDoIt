@@ -1,21 +1,32 @@
 @import "tailwindcss";
 
 @theme {
-  --font-serif: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-hand: 'Caveat', 'Bradley Hand', cursive;
 }
 
 /* Overwritten at runtime from src/constants/moods.ts — these are the gate's. */
 :root {
-  --accent: #d9f27a;
-  --on-accent: #0b1f15;
-  --ink: #eaf5e6;
-  --muted: #a6c4a8;
-  --paper: rgba(8, 26, 18, 0.6);
-  --paper-edge: rgba(217, 242, 122, 0.2);
-  --brush: #2f5a3b;
-  --sky-top: #06140f;
-  --sky-bottom: #1f3a2b;
+  --accent: #e9c46a;
+  --on-accent: #1a1407;
+  --ink: #eef2ff;
+  --muted: #aab7d6;
+  --brush: #1f3a6b;
+  --seal: #8e1c2a;
+  --tape-a: #e9c46a;
+  --tape-b: #fdf8ea;
+  --sky-top: #050a1c;
+  --sky-bottom: #1d2f52;
+
+  /* Stationery is the same cream for everyone — the mood shows in the stamp,
+     seal, tape and brush, and the words always sit on something readable. */
+  --paper: #fbf6ea;
+  --paper-ink: #3a2a1f;
+  --paper-muted: #8a6f58;
+  --paper-rule: #c9a75c;
+  --gold-a: #a8792a;
+  --gold-b: #f6e3a3;
+  --gold-c: #c99a3d;
 }
 
 @layer base {
@@ -25,5 +36,90 @@
     background: linear-gradient(to bottom, var(--sky-top), var(--sky-bottom)) fixed;
     color: var(--ink);
     overflow-x: hidden;
+  }
+}
+
+@layer components {
+  /* Cream stationery with a faint laid-paper grain and warm edges. */
+  .paper {
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(120% 90% at 50% 40%, transparent 60%, rgba(150, 110, 60, 0.12) 100%),
+      repeating-linear-gradient(0deg, rgba(120, 90, 50, 0.035) 0 1px, transparent 1px 7px),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .35 0 0 0 0 .2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    color: var(--paper-ink);
+  }
+
+  /* A thin gold rule inset from the edge, like printed stationery. */
+  .paper-frame {
+    position: absolute;
+    inset: 10px;
+    border: 1px solid color-mix(in srgb, var(--paper-rule) 70%, transparent);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .paper-frame::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border: 1px solid color-mix(in srgb, var(--paper-rule) 30%, transparent);
+    border-radius: inherit;
+  }
+
+  /* Gold foil: a slow light sweep across metallic text. */
+  .foil {
+    background: linear-gradient(
+      105deg,
+      var(--gold-a) 0%,
+      var(--gold-b) 22%,
+      var(--gold-c) 38%,
+      #fff6d8 50%,
+      var(--gold-a) 64%,
+      var(--gold-b) 82%,
+      var(--gold-c) 100%
+    );
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: foil-sweep 7s ease-in-out infinite;
+    filter: drop-shadow(0 1px 0 rgba(80, 50, 10, 0.35)) drop-shadow(0 6px 18px rgba(0, 0, 0, 0.25));
+  }
+
+  /* Postage stamp: solid in the middle, perforated round the edge. The first
+     mask layer fills the content box; the second punches holes on a grid,
+     which only show in the padding ring around it. */
+  .stamp {
+    --hole: 3px;
+    padding: calc(var(--hole) * 1.6);
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      radial-gradient(circle, transparent calc(var(--hole) - 0.5px), #000 var(--hole)) 50% 50% /
+        calc(var(--hole) * 3) calc(var(--hole) * 3);
+  }
+
+  /* Striped washi tape — candy-cane by default, the mood's colours otherwise. */
+  .tape {
+    background: repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--tape-a) 85%, transparent) 0 7px,
+      color-mix(in srgb, var(--tape-b) 85%, transparent) 7px 14px
+    );
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .foil {
+      animation: none;
+    }
+  }
+}
+
+@keyframes foil-sweep {
+  0%,
+  100% {
+    background-position: 100% 0;
+  }
+  50% {
+    background-position: 0% 0;
   }
 }

@@ -1,15 +1,19 @@
 /**
- * GLSL for the ambiance behind every page: a painted sky and its weather.
+ * GLSL for the winter scene behind every page: a painted sky, two layers of
+ * snow-dusted pines, and the weather in front.
  *
- * Sky — a vertical gradient with a soft sun/moon glow and drifting mist, laid
- * down in visible bristle streaks. Changing mood doesn't crossfade: the new sky
- * is *painted over* the old one in a handful of broad brush strokes, each
- * sweeping in from alternating sides with a ragged, bristly leading edge.
+ * Sky — a vertical gradient with a soft moon/sun/hearth glow, drifting mist,
+ * optional northern-lights curtains and an optional guiding-star flare. Below
+ * it, a far tree line on a snowy rise and a nearer, darker one on the snow in
+ * front, each leaning a little with the camera for depth.
+ *
+ * Changing mood doesn't crossfade: the new scene is *painted over* the old one
+ * in broad brush strokes, each sweeping in from alternating sides with a
+ * ragged, bristly leading edge.
  *
  * Weather — one point cloud whose motion and shape switch on `uKind`
- * (see WeatherKind in src/constants/moods.ts for the order). Everything
- * moves on the GPU from a static random seed per particle, so there's no
- * per-frame JS work no matter how heavy the rain.
+ * (WEATHER_KIND_INDEX below). Everything moves on the GPU from a static random
+ * seed per particle, so there's no per-frame JS work however heavy the snow.
  */
 
 const NOISE = /* glsl */ `
@@ -51,44 +55,120 @@ uniform float uTime;
 uniform float uAspect;
 uniform float uReveal;
 uniform float uSeed;
+uniform vec2 uLean;
 
-uniform vec3 uTop;
-uniform vec3 uBottom;
-uniform vec3 uGlow;
-uniform vec2 uGlowPos;
-uniform float uMist;
+struct Scene {
+  vec3 top;
+  vec3 bottom;
+  vec3 glow;
+  vec2 glowPos;
+  float mist;
+  vec3 trees;
+  vec3 ground;
+  float aurora;
+  float star;
+};
 
-uniform vec3 uPrevTop;
-uniform vec3 uPrevBottom;
-uniform vec3 uPrevGlow;
-uniform vec2 uPrevGlowPos;
-uniform float uPrevMist;
+uniform Scene uNext;
+uniform Scene uPrev;
 
 varying vec2 vUv;
 
 ${NOISE}
 
-vec3 sky(vec2 uv, vec3 top, vec3 bottom, vec3 glow, vec2 glowPos, float mist) {
+/**
+ * 1 inside a pine, 0 outside. Trees stand on \`base\`, are up to \`height\` tall
+ * and \`width\` apart (all in screen-height units). Their outline is a stack of
+ * tiers, each flaring out at its lower edge, so they read as fir branches.
+ * \`cap\` comes back 1 along the top of each tier — where snow settles.
+ */
+float pines(vec2 p, float base, float height, float width, float seed, out float cap) {
+  float cx = p.x / width + seed * 17.0;
+  float id = floor(cx);
+  float f = fract(cx);
+  float h = height * (0.55 + 0.45 * hash21(vec2(id, seed)));
+  float c = 0.5 + (hash21(vec2(id, seed + 3.1)) - 0.5) * 0.3;
+  float yrel = (p.y - base) / h;
+  cap = 0.0;
+  if (yrel < -0.05 || yrel > 1.0) return 0.0;
+  float tiers = 4.0 + floor(hash21(vec2(id, seed + 7.7)) * 2.0);
+  float t = fract(yrel * tiers);
+  // Half-width shrinks toward the tip; each tier flares out at its bottom.
+  float hw = 0.44 * (1.0 - yrel) * (0.62 + 0.38 * (1.0 - t));
+  hw = max(hw, yrel < 0.02 ? 0.05 : 0.0);
+  float edge = 0.02 * width / max(h, 0.001);
+  float inside = smoothstep(hw + edge, hw - edge, abs(f - c));
+  cap = inside * smoothstep(0.72, 0.95, t) * smoothstep(0.0, 0.25, 1.0 - yrel);
+  return inside;
+}
+
+vec3 scene(vec2 uv, Scene s) {
   // Gradient bent by a slow wave so the horizon isn't ruler-straight.
   float bend = (fbm(vec2(uv.x * 1.5, uTime * 0.02)) - 0.5) * 0.12;
-  vec3 col = mix(bottom, top, smoothstep(0.0, 1.0, uv.y + bend));
+  vec3 col = mix(s.bottom, s.top, smoothstep(0.0, 1.0, uv.y + bend));
 
-  vec2 d = (uv - glowPos) * vec2(uAspect, 1.0);
+  vec2 d = (uv - s.glowPos) * vec2(uAspect, 1.0);
   float r = length(d);
-  col += glow * (exp(-r * 5.5) * 0.55 + exp(-r * 1.6) * 0.18);
+  col += s.glow * (exp(-r * 5.5) * 0.55 + exp(-r * 1.6) * 0.18);
+
+  // Guiding star: a bright core with a long four-point flare.
+  float flare = exp(-abs(d.x) * 70.0) * exp(-abs(d.y) * 5.0)
+              + exp(-abs(d.y) * 70.0) * exp(-abs(d.x) * 5.0)
+              + exp(-r * 40.0) * 2.0;
+  col += s.glow * flare * s.star * (0.85 + 0.15 * sin(uTime * 1.3));
+
+  // Northern lights: wavering curtains with fine vertical rays.
+  if (s.aurora > 0.0) {
+    float x = uv.x * uAspect;
+    for (int i = 0; i < 2; i++) {
+      float fi = float(i);
+      float wave = fbm(vec2(x * 0.9 + uTime * 0.025 + fi * 3.0, uTime * 0.04 + fi));
+      float centre = 0.66 + fi * 0.1 + (wave - 0.5) * 0.3;
+      float band = exp(-pow((uv.y - centre) * (7.0 + fi * 3.0), 2.0));
+      float rays = 0.55 + 0.45 * vnoise(vec2(x * 38.0 + fi * 9.0, uTime * 0.25));
+      float lift = smoothstep(centre - 0.12, centre + 0.18, uv.y);
+      vec3 hue = mix(vec3(0.28, 1.0, 0.68), vec3(0.62, 0.42, 1.0), lift * 0.8 + fi * 0.2);
+      col += hue * band * rays * s.aurora * (0.5 - fi * 0.15);
+    }
+  }
 
   // Mist bands drifting sideways.
   vec2 mp = vec2(uv.x * uAspect * 1.2 + uTime * 0.012, uv.y * 3.0);
   float m = fbm(mp + fbm(mp * 0.7 + uTime * 0.01));
-  col = mix(col, mix(col, glow, 0.35) + 0.04, smoothstep(0.45, 0.85, m) * mist * 0.45);
+  col = mix(col, mix(col, s.glow, 0.22) + 0.015, smoothstep(0.45, 0.85, m) * s.mist * 0.4);
+
+  // --- Winter ground: a far tree line on a snowy rise, a near one in front ---
+  vec2 p = vec2(uv.x * uAspect, uv.y);
+  float cap;
+  // Tall phone screens get a lower, smaller tree line so it doesn't eat the page.
+  float k = clamp(uAspect * 1.35, 0.62, 1.0);
+
+  vec2 pf = p + vec2(uLean.x * 0.012, 0.0);
+  float farHill = (0.17 + (fbm(vec2(pf.x * 1.3, 4.0)) - 0.5) * 0.05) * k;
+  vec3 farTree = mix(s.trees, col, 0.5);
+  vec3 farSnow = mix(s.ground, col, 0.45);
+  float farT = pines(pf, farHill - 0.01, 0.13 * k, 0.065 * k, 1.0, cap);
+  col = mix(col, mix(farTree, farSnow, cap * 0.7), farT);
+  col = mix(col, farSnow, smoothstep(farHill + 0.003, farHill - 0.003, pf.y));
+
+  vec2 pn = p + vec2(uLean.x * 0.035, 0.0);
+  float nearHill = (0.075 + (fbm(vec2(pn.x * 0.9, 9.0)) - 0.5) * 0.05) * k;
+  float nearT = pines(pn, nearHill - 0.012, 0.23 * k, 0.12 * k, 2.0, cap);
+  col = mix(col, mix(s.trees, s.ground, cap * 0.8), nearT);
+  float onGround = smoothstep(nearHill + 0.003, nearHill - 0.003, pn.y);
+  // Soft drifts in the snow, catching a little of the glow.
+  float drift = fbm(vec2(pn.x * 3.0, pn.y * 14.0)) - 0.5;
+  vec3 snow = s.ground * (0.92 + drift * 0.12) + s.glow * 0.05;
+  col = mix(col, snow, onGround);
+
   return col;
 }
 
 void main() {
   vec2 uv = vUv;
 
-  vec3 next = sky(uv, uTop, uBottom, uGlow, uGlowPos, uMist);
-  vec3 prev = sky(uv, uPrevTop, uPrevBottom, uPrevGlow, uPrevGlowPos, uPrevMist);
+  vec3 next = scene(uv, uNext);
+  vec3 prev = uReveal >= 1.0 ? next : scene(uv, uPrev);
 
   // --- Brush paint-over ---
   // Seven broad strokes stacked down the screen, wobbling at their seams.
@@ -140,8 +220,7 @@ uniform float uPixelRatio;
 
 varying float vAlpha;
 varying float vAngle;
-varying float vMix;
-varying float vKindStretch;
+varying float vPick;
 
 float hash11(float p) {
   return fract(sin(p * 127.1 + 311.7) * 43758.5453123);
@@ -156,52 +235,55 @@ void main() {
   float alpha = 1.0;
   float size = uSize;
   vAngle = hash11(r.w * 91.7) * 6.28318;
-  vKindStretch = 0.0;
+  vPick = hash11(r.x * 57.3 + r.y);
 
   if (uKind == 2) {
-    // Stars: fixed, twinkling, pushed to the back.
+    // Stars: fixed and twinkling, kept up in the sky — never in front of the trees.
     pos.z = mix(-6.0, -3.0, r.z);
+    pos.y = mix(-0.12, 0.5, r.y) * uBox.y;
     pos.x += t * uWind;
     float tw = sin(t * (0.8 + r.w * 2.5) + r.x * 40.0);
     alpha = 0.35 + 0.65 * smoothstep(-0.6, 1.0, tw);
     size *= 0.5 + pow(hash11(r.y * 13.1), 6.0) * 2.4;
   } else if (uKind == 5) {
-    // Fireflies: wander on lazy loops and pulse.
-    pos.x += sin(t * 0.21 * speed + r.y * 31.0) * 1.1 + sin(t * 0.47 + r.z * 9.0) * 0.35;
-    pos.y += cos(t * 0.17 * speed + r.x * 23.0) * 0.7 + t * 0.03 * (r.w - 0.5);
-    float pulse = sin(t * (0.9 + r.w * 1.4) + r.x * 50.0);
-    alpha = smoothstep(-0.2, 0.9, pulse);
-    size *= 0.8 + r.w * 0.8;
+    // Fairy lights: big, soft, out of focus, drifting and breathing.
+    pos.z = mix(-1.0, 2.6, r.z);
+    pos.x += sin(t * 0.11 * speed + r.y * 31.0) * 0.6;
+    pos.y += cos(t * 0.09 * speed + r.x * 23.0) * 0.35 - uFall * t * speed;
+    pos.y = mod(pos.y + uBox.y * 0.5, uBox.y) - uBox.y * 0.5;
+    alpha = 0.45 + 0.55 * smoothstep(-1.0, 1.0, sin(t * (0.4 + r.w * 0.6) + r.x * 50.0));
+    size *= 3.0 + r.w * 4.0;
   } else {
-    // Everything that falls (or rises): drift + sway, wrapped inside the box.
+    // Everything that falls or rises: drift + sway, wrapped inside the box.
     pos.y -= uFall * t * speed;
     pos.x += uWind * t * speed + sin(t * (0.5 + r.w) + r.x * 20.0) * uSway;
-    if (uKind == 1) {
-      // Rain: long streaks, lean with the wind.
-      vKindStretch = 1.0;
-      vAngle = atan(uWind, uFall);
-      size *= 3.2;
-      alpha = 0.35 + r.w * 0.35;
+    if (uKind == 3) {
+      // Glitter: tumbling and catching the light as it turns.
+      vAngle += t * (0.4 + r.w) * sign(r.x - 0.5);
+      alpha = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(t * (1.5 + r.w * 2.0) + r.y * 40.0), 3.0);
+      size *= 0.8 + r.w * 0.9;
     } else if (uKind == 4) {
-      vAngle += t * (0.5 + r.w * 1.5) * sign(r.y - 0.5);
-      size *= 0.9 + r.w * 0.6;
-    } else if (uKind == 3) {
-      vAngle += t * (0.6 + r.w * 1.2) * sign(r.x - 0.5);
+      // Embers: flicker hard, wobble, and burn out as they climb.
+      pos.x += sin(t * 2.3 + r.y * 60.0) * 0.06;
+      alpha = 0.55 + 0.45 * sin(t * (6.0 + r.w * 8.0) + r.x * 90.0);
+      size *= 0.5 + r.w * 0.8;
     } else if (uKind == 0) {
       alpha = 0.4 + 0.6 * smoothstep(-1.0, 1.0, sin(t * 0.7 + r.y * 30.0));
       size *= 0.5 + r.w;
-    } else if (uKind == 7) {
-      size *= 0.6 + r.w * 1.2;
+    } else {
+      // Snow: a range of flake sizes, nearer ones larger.
+      size *= 0.6 + r.w * 0.9;
     }
     pos.y = mod(pos.y + uBox.y * 0.5, uBox.y) - uBox.y * 0.5;
     pos.x = mod(pos.x + uBox.x * 0.5, uBox.x) - uBox.x * 0.5;
     // Fade near the wrap seams so nothing pops in.
     float edgeY = 1.0 - smoothstep(0.38, 0.5, abs(pos.y) / uBox.y);
     alpha *= edgeY;
+    // Embers die out on their way up.
+    if (uKind == 4) alpha *= 1.0 - smoothstep(-0.1, 0.45, pos.y / uBox.y);
   }
 
   vAlpha = alpha;
-  vMix = hash11(r.x * 57.3 + r.y);
 
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -213,13 +295,13 @@ export const weatherFragmentShader = /* glsl */ `
 uniform int uKind;
 uniform vec3 uColorA;
 uniform vec3 uColorB;
+uniform vec3 uColorC;
 uniform float uOpacity;
 uniform float uGlow;
 
 varying float vAlpha;
 varying float vAngle;
-varying float vMix;
-varying float vKindStretch;
+varying float vPick;
 
 void main() {
   vec2 c = gl_PointCoord - 0.5;
@@ -228,39 +310,26 @@ void main() {
   vec2 rc = vec2(c.x * cs - c.y * sn, c.x * sn + c.y * cs);
   float r = length(c);
   float shape;
-  vec3 col = mix(uColorA, uColorB, vMix);
+  vec3 col = vPick < 0.34 ? uColorA : vPick < 0.67 ? uColorB : uColorC;
 
-  if (uKind == 1) {
-    // Rain streak: hair-thin, tapering at both ends.
-    float w = 1.0 - smoothstep(0.012, 0.04, abs(rc.x));
-    float l = 1.0 - smoothstep(0.25, 0.5, abs(rc.y));
-    shape = w * l;
-  } else if (uKind == 3) {
-    // Petal: tumbling ellipse with a notch at the tip.
-    vec2 p = rc / vec2(0.5, 1.0);
-    shape = 1.0 - smoothstep(0.28, 0.42, length(p));
-    shape *= 1.0 - smoothstep(0.06, 0.0, abs(rc.x)) * step(0.3, rc.y) * 0.9;
-    col *= 0.85 + 0.25 * (0.5 - rc.y);
+  if (uKind == 2 || uKind == 3) {
+    // Star / glitter: tight core plus a four-point flare (rotating for glitter).
+    vec2 q = uKind == 3 ? rc : c;
+    shape = exp(-r * r * 90.0) + (exp(-abs(q.x) * 60.0) * exp(-abs(q.y) * 9.0)
+          + exp(-abs(q.y) * 60.0) * exp(-abs(q.x) * 9.0)) * (uKind == 3 ? 0.9 : 0.35);
+  } else if (uKind == 5) {
+    // Bokeh: a flat disc with a slightly brighter rim, like a lens sees a bulb.
+    float disc = 1.0 - smoothstep(0.42, 0.5, r);
+    float rim = smoothstep(0.3, 0.46, r) * disc;
+    shape = disc * 0.35 + rim * 0.25;
   } else if (uKind == 4) {
-    // Leaf: pointed vesica with a darker vein.
-    vec2 p = rc;
-    float d = abs(p.x) / 0.22 + pow(abs(p.y) / 0.46, 1.6);
-    shape = 1.0 - smoothstep(0.85, 1.0, d);
-    col *= 1.0 - (1.0 - smoothstep(0.0, 0.025, abs(p.x))) * 0.35;
-  } else if (uKind == 7) {
-    // Bubble: a thin ring with a highlight.
-    shape = smoothstep(0.32, 0.4, r) * (1.0 - smoothstep(0.42, 0.48, r)) * 0.9;
-    shape += (1.0 - smoothstep(0.0, 0.08, length(c - vec2(-0.14, -0.14)))) * 0.9;
-    shape += (1.0 - smoothstep(0.0, 0.42, r)) * 0.08;
-  } else if (uKind == 2) {
-    // Star: tight core plus a faint cross flare.
-    shape = exp(-r * r * 90.0) + (exp(-abs(c.x) * 60.0) * exp(-abs(c.y) * 9.0)
-          + exp(-abs(c.y) * 60.0) * exp(-abs(c.x) * 9.0)) * 0.35;
+    // Ember: a hot core with a soft halo.
+    shape = exp(-r * r * 60.0) + exp(-r * r * 12.0) * 0.35;
   } else {
-    // Motes, fireflies, snow: soft round glows.
-    float soft = uKind == 6 ? 0.12 : 0.3;
+    // Motes and snow: soft round glows; snow a little crisper.
+    float soft = uKind == 1 ? 0.12 : 0.3;
     shape = 1.0 - smoothstep(0.5 - soft - 0.12, 0.5, r);
-    shape = uKind == 6 ? shape : pow(shape, 1.6);
+    shape = uKind == 1 ? shape : pow(shape, 1.6);
   }
 
   // Values above 1.0 are what the bloom pass picks up.
@@ -272,11 +341,9 @@ void main() {
 /** Order matters — mirrors the `uKind` branches above. */
 export const WEATHER_KIND_INDEX = {
   motes: 0,
-  rain: 1,
+  snow: 1,
   stars: 2,
-  petals: 3,
-  leaves: 4,
-  fireflies: 5,
-  snow: 6,
-  bubbles: 7,
+  glitter: 3,
+  embers: 4,
+  bokeh: 5,
 } as const
